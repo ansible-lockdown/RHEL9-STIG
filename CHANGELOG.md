@@ -201,6 +201,65 @@
   and would break `--tags goss_template` for anyone using it, and `goss.yml`, which is a real
   filename
 
+- **Check mode failed, and RHEL-09-411015 could fail or silently do nothing.** The
+  `Restart_sssd` handler had no package guard, so a `--check` preview on a host without sssd failed
+  once the faillock tasks notified it; it now runs only when `sssd` is in `ansible_facts.packages`.
+  RHEL-09-411015 tested `ansible_user not in item`, which errors when the inventory does not set
+  `ansible_user` and, being a substring test, also skipped any account whose name contains it. It
+  now compares each account to `rhel9stig_playbook_user` exactly, and its AUDIT read carries
+  `check_mode: false` so a preview reaches the PATCH. Its `passwd -x` call took `failed_when` from
+  the AUDIT register rather than its own result, so a failed `passwd` reported changed and left the
+  account untouched; it now fails on its own exit code. RHEL-09-212010 sets `diff: false`, as
+  `--diff` would print the GRUB2 password hash. The audit is skipped with a warning under
+  `--check`, since the binary and content are only downloaded in a real run and the pre-audit
+  assert failed before any remediation
+- **RHEL-09-231010, RHEL-09-231015 and RHEL-09-231035 warned when the file system was separate,
+  not when it was missing (ansible-lockdown/RHEL9-STIG#205).** Each warning ran only when `/home` (or
+  `rhel9stig_home_filesystem`), `/tmp` or `/var/tmp` was in the mount list, so a compliant host got
+  the warning and a host without the mount did not. The condition is now `not in`, checked against the mount
+  points in `/proc/mounts`. The Ansible mount facts leave out tmpfs, so a `/tmp` on tmpfs would
+  otherwise still warn; `mount_names`, which nothing read, now holds that list. With `/home` on a
+  volume, `/tmp` on tmpfs and `/var/tmp` not mounted, the warnings went from 231010 (wrong) to
+  231035 only. Thank you @mbc3
+- **RHEL-09-631015 broke sssd when `rhel9stig_sssd_configure` was true (ansible-lockdown/RHEL9-STIG#206).** The
+  certificate mapping block was written with `<!-- BEGIN ... -->` markers, which sssd.conf does not
+  accept as comments, so sssd failed to start ("Equal sign is missing"). The markers are now
+  `# BEGIN` and `# END`, and the task first removes a block written with the old markers, so a host
+  that already has one is repaired rather than given a second block. On such a host sssd started
+  again and `sssctl config-check` reported no issues; a second run changed nothing. Thank you @mbc3
+- **The audit binary is now syver v0.16.0 instead of v0.13.0.** `audit_bin_version` pins the
+  v0.16.0 release and its published checksums. `audit_bin_verify_signature` (default false)
+  verifies the release `SHA256SUMS` signature with gpg from the base OS against
+  `audit_bin_signing_key_fingerprint`, and checks that the signed file lists the pinned checksum
+  before the download. `audit_bin_url` is now built from the new `audit_bin_release_url`, which
+  the signature check also reads
+- **Check mode reported changes for RHEL-09-411070 and RHEL-09-611010 that a real run would not
+  make.** Read-only lookups that check mode skipped left their results empty. With `UID_MIN` and
+  `UID_MAX` unread, 411070 looped over system accounts such as `sync`, `shutdown` and `halt` and
+  reported it would change their home directory, `/sbin`. 611010's
+  greps for `pam_pwquality.so` returned nothing, so it took the path for a file with no
+  `pam_pwquality` line. The `UID_MIN`/`UID_MAX` reads, the interactive user and home lookups, the
+  empty-password lookup and the two 611010 greps now run in check mode too. Real runs are
+  unchanged
+- **RHEL-09-232260 failed on any host with an unlabeled device file.** The scan printed each match
+  with `-printf "%p %Z"`, which has no newline, so every match and its SELinux context ran together
+  as one loop item and `restorecon` was handed the context as a path. It now prints one path per
+  line
+- **RHEL-09-671015 never found an account to lock.** Its scan was `grep -v ":$6$"` in double quotes,
+  so the shell expanded `$6` and the pattern removed every line; with `rhel9stig_disruption_high`
+  on, no account was locked and the play reported `ok`. It now uses `grep -vF ':$6$'`, which keeps
+  only accounts whose hash is not SHA-512, and the lock skips `root` and
+  `rhel9stig_playbook_user`, as RHEL-09-411015 already does. The warning names RHEL-09-671015
+  instead of control 010120
+- **RHEL-09-251020 stopped the play on a host with no default IPv4 route, and RHEL-09-215105 warned
+  on every host in check mode.** The default for `rhel9stig_custom_firewall.interface`
+  read the interface of the default route, which such a host does not have. It is now empty there, no
+  interface is moved into the zone, and the role warns and counts it. The interface can now also be a
+  list; a list was previously passed to `firewalld` as a single item. RHEL-09-215105 read the current
+  policy with `command`, which check mode skips, so with `rhel9stig_disruption_high` false a `--check`
+  run warned that the policy was not FIPS on every host, including one already set to FIPS, and named
+  no current policy. The read now runs in check mode too
+
 ## Based on STIG V2R9 - 2026 August - Contributing guide and README refresh
 
 - replaced `CONTRIBUTING.rst` with `CONTRIBUTING.md`, carrying the current Ansible-Lockdown

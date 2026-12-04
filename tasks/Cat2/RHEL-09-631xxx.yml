@@ -47,11 +47,19 @@
     - SV-258132r1134929_rule
     - V-258132
     - NIST800-53R4_IA-5
-  ansible.builtin.blockinfile:
-    path: /etc/sssd/sssd.conf
-    block: "{{ rhel9stig_sssd_config_certmap }}"
-    marker: "<!-- {mark} Ansible-Lockdown RHEL9-STIG -->"
   notify: Restart_sssd
+  block:
+    - name: "MEDIUM | RHEL-09-631015 | PATCH | RHEL 9 must map the authenticated identity to the user or group account for PKI-based authentication. | Remove a block written with the old marker"
+      ansible.builtin.blockinfile:
+        path: /etc/sssd/sssd.conf
+        marker: "<!-- {mark} Ansible-Lockdown RHEL9-STIG -->"
+        state: absent
+
+    - name: "MEDIUM | RHEL-09-631015 | PATCH | RHEL 9 must map the authenticated identity to the user or group account for PKI-based authentication. | Add the certificate mapping"
+      ansible.builtin.blockinfile:
+        path: /etc/sssd/sssd.conf
+        block: "{{ rhel9stig_sssd_config_certmap }}"
+        marker: "# {mark} Ansible-Lockdown RHEL9-STIG"
 
 - name: "MEDIUM | RHEL-09-631020 | PATCH | RHEL 9 must prohibit the use of cached authenticators after one day."
   when:

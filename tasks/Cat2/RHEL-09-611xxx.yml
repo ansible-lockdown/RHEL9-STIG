@@ -18,12 +18,14 @@
       ansible.builtin.command: grep "password.*pam_pwquality.so" {{ rhel9stig_pam_confd_dir }}/system-auth
       changed_when: false
       failed_when: discovered_pwquality_system_auth_status.rc not in [ 0, 1 ]
+      check_mode: false
       register: discovered_pwquality_system_auth_status
 
     - name: "MEDIUM | RHEL-09-611010 | PATCH | RHEL 9 must ensure the password complexity module in the system-auth file is configured for three retries or less. | Check password-auth"
       ansible.builtin.command: grep "password.*pam_pwquality.so" {{ rhel9stig_pam_confd_dir }}/password-auth
       changed_when: false
       failed_when: discovered_pwquality_password_auth_status.rc not in [ 0, 1 ]
+      check_mode: false
       register: discovered_pwquality_password_auth_status
 
     - name: "MEDIUM | RHEL-09-611010 | PATCH | RHEL 9 must ensure the password complexity module in the system-auth file is configured for three retries or less. | Set if no pw required system-auth"

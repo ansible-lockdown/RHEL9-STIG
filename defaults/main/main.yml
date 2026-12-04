@@ -681,9 +681,11 @@ rhel9stig_dns_processing_mode: 'none'
 
 ## Firewalld
 # rhel9stig_custom_firewall_zone is the desired name for the firewall zone
+# interface is moved into that zone, as a name or a list of names. It defaults to the one carrying the
+# default IPv4 route, or to none on a host without one; then no interface is moved and the role warns.
 rhel9stig_custom_firewall:
   zone: "drop"
-  interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
+  interface: "{{ ansible_facts['default_ipv4']['interface'] | default('') }}"
 
 # rhel9stig_white_list_services is the services that you want to allow through initially for the new firewall zone
 # http and ssh need to be enabled for the role to run.

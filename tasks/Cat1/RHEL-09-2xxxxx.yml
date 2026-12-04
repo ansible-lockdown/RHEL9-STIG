@@ -272,6 +272,7 @@
     - name: "HIGH | RHEL-09-215105 | AUDIT | RHEL 9 must implement a FIPS 140-3-compliant systemwide cryptographic policy. | Get crypto state"
       ansible.builtin.command: update-crypto-policies --show
       changed_when: false
+      check_mode: false
       failed_when: discovered_crypto_policies_check.rc not in [0 , 1]
       register: discovered_crypto_policies_check
 

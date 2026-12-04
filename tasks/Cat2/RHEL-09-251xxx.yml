@@ -52,6 +52,8 @@
     - V-257937
     - NIST800-53R4_CM-6
   notify: Firewalld_reload
+  vars:
+    rhel9stig_custom_firewall_interfaces: "{{ ([rhel9stig_custom_firewall.interface] if rhel9stig_custom_firewall.interface is string else rhel9stig_custom_firewall.interface) | select | list }}"
   block:
     - name: "MEDIUM | RHEL-09-251020 | PATCH | The RHEL 9 firewall must employ a deny-all, allow-by-exception policy for allowing connections to other systems. | Setup Connections"
       ansible.posix.firewalld:
@@ -84,8 +86,19 @@
         permanent: true
         state: enabled
         interface: "{{ item }}"
-      loop:
-        - "{{ rhel9stig_custom_firewall.interface }}"
+      loop: "{{ rhel9stig_custom_firewall_interfaces }}"
+
+    - name: "MEDIUM | RHEL-09-251020 | WARN | The RHEL 9 firewall must employ a deny-all, allow-by-exception policy for allowing connections to other systems."
+      when: rhel9stig_custom_firewall_interfaces | length == 0
+      ansible.builtin.debug:
+        msg: "Warning!! No interface was moved into the {{ rhel9stig_custom_firewall.zone }} zone because rhel9stig_custom_firewall.interface is empty, which is its default on a host with no default IPv4 route. Set it to the interfaces to protect"
+
+    - name: "MEDIUM | RHEL-09-251020 | WARN | The RHEL 9 firewall must employ a deny-all, allow-by-exception policy for allowing connections to other systems."
+      when: rhel9stig_custom_firewall_interfaces | length == 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-251020"
 
     - name: "MEDIUM | RHEL-09-251020 | AUDIT | The RHEL 9 firewall must employ a deny-all, allow-by-exception policy for allowing connections to other systems. | Get default zone"
       ansible.builtin.command: "firewall-cmd --get-default-zone"
