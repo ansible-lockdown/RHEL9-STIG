@@ -103,6 +103,7 @@
   changed_when: true
 
 - name: Restart_sssd
+  when: "'sssd' in ansible_facts.packages"
   ansible.builtin.systemd:
     name: sssd
     state: restarted

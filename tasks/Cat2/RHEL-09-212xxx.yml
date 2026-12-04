@@ -14,6 +14,7 @@
     - name: "MEDIUM | RHEL-09-212010 | PATCH | RHEL 9 must require a boot loader superuser password. | set password for grub2 user"
       when: rhel9stig_set_bootloader_password
       notify: Rebuild_grub
+      diff: false
       ansible.builtin.template:
         src: "{{ item.file }}.j2"
         dest: "/{{ item.file }}"

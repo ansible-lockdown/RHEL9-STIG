@@ -3,7 +3,7 @@
 - name: "MEDIUM | RHEL-09-231010 | PATCH | A separate RHEL 9 file system must be used for user home directories (such as /home or an equivalent)."
   when:
     - rhel_09_231010
-    - "rhel9stig_home_filesystem in ansible_facts['mounts'] | map(attribute='mount') | list"
+    - "rhel9stig_home_filesystem not in mount_names"
   tags:
     - RHEL-09-231010
     - CAT2
@@ -26,7 +26,7 @@
 - name: "MEDIUM | RHEL-09-231015 | PATCH | RHEL 9 must use a separate file system for /tmp."
   when:
     - rhel_09_231015
-    - "'/tmp' in ansible_facts['mounts'] | map(attribute='mount') | list"
+    - "'/tmp' not in mount_names"
   tags:
     - RHEL-09-231015
     - CAT2
@@ -49,7 +49,7 @@
 - name: "MEDIUM | RHEL-09-231035 | PATCH | RHEL 9 must use a separate file system for /var/tmp."
   when:
     - rhel_09_231035
-    - "'/var/tmp' in ansible_facts['mounts'] | map(attribute='mount') | list"
+    - "'/var/tmp' not in mount_names"
   tags:
     - RHEL-09-231035
     - CAT2
