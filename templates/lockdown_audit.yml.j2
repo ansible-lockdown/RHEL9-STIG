@@ -61,7 +61,7 @@ run_heavy_tests: {{ audit_run_heavy_tests }}
 system_is_container: {{ system_is_container }}
 
 # rhel9cis/stig is left off the front of this var for consistency in testing pipeline
-# system_is_ec2 toggle will disable tasks that fail on Amazon EC2 instances. Set {{ rhel_09_211010 }} to skip and false to run tasks
+# system_is_ec2 toggle will disable tasks that fail on Amazon EC2 instances. Set true to skip and false to run tasks
 system_is_ec2: {{ system_is_ec2 }}
 
 # system acts or requires router networking options
@@ -574,11 +574,11 @@ rhel9stig_home_filesystem: {{ rhel9stig_home_filesystem }}
 
 ## 25xxxx
 ## Firewalld
-# rhel9stig_custom_firewall_zone is the desired name for the firewall zone
+# rhel9stig_custom_firewall.zone is the desired name for the firewall zone; interface may be one name or a list
 rhel9stig_custom_firewall:
   zone: {{ rhel9stig_custom_firewall.zone }}
   interface:
-  {% for if in rhel9stig_custom_firewall.interface %}
+  {% for if in ([rhel9stig_custom_firewall.interface] if rhel9stig_custom_firewall.interface is string else rhel9stig_custom_firewall.interface) %}
   - "{{ if }}"
   {% endfor %}
 

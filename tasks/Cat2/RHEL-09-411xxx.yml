@@ -77,7 +77,7 @@
     regexp: (?i)^(|#)\s*CREATE_HOME (no|yes)
     line: "CREATE_HOME yes"
 
-- name: "MEDIUM | RHEL-09-411025 | PATCH | RHEL 9 must set the umask value to 077 for all local interactive user accounts."
+- name: "MEDIUM | RHEL-09-411025 | AUDIT | RHEL 9 must set the umask value to 077 for all local interactive user accounts."
   when: rhel_09_411025
   tags:
     - RHEL-09-411025
@@ -114,7 +114,7 @@
       vars:
         warn_control_id: "MEDIUM | RHEL-09-411025"
 
-- name: "MEDIUM | RHEL-09-411030 | PATCH | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
+- name: "MEDIUM | RHEL-09-411030 | AUDIT | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
   when: rhel_09_411030
   tags:
     - RHEL-09-411030
@@ -129,7 +129,7 @@
     - V-258045
     - NIST800-53R4_CM-6
   block:
-    - name: "MEDIUM | RHEL-09-411030 | PATCH | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
+    - name: "MEDIUM | RHEL-09-411030 | AUDIT | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
       ansible.builtin.shell: |
         set -o pipefail
         cat /etc/passwd | awk -F: '{ print $3}' | sort -n | uniq -d
@@ -556,7 +556,7 @@
         line: "dir = {{ rhel9stig_faillock_dir }}"
       notify: Change_requires_reboot
 
-- name: "MEDIUM | RHEL-09-411110 | PATCH | RHEL 9 groups must have unique Group ID (GID)."
+- name: "MEDIUM | RHEL-09-411110 | AUDIT | RHEL 9 groups must have unique Group ID (GID)."
   when: rhel_09_411110
   tags:
     - RHEL-09-411110

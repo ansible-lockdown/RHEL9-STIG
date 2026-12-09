@@ -181,7 +181,7 @@
       loop: "{{ ansible_facts.interfaces }}"
       notify: Restart_NetworkManager
 
-    - name: "MEDIUM | RHEL-09-251040 | PATCH | RHEL 9 network interfaces must not be in promiscuous mode."
+    - name: "MEDIUM | RHEL-09-251040 | WARN | RHEL 9 network interfaces must not be in promiscuous mode."
       when:
         - not rhel9stig_disruption_high
         - item in rhel9stig_promisc_if
@@ -189,7 +189,7 @@
         msg: "Warning!! You have interfaces set to promicious mode no in the exception list"
       loop: "{{ ansible_facts.interfaces }}"
 
-    - name: "MEDIUM | RHEL-09-251040 | PATCH | RHEL 9 network interfaces must not be in promiscuous mode."
+    - name: "MEDIUM | RHEL-09-251040 | WARN | RHEL 9 network interfaces must not be in promiscuous mode."
       when:
         - not rhel9stig_disruption_high
         - item in rhel9stig_promisc_if

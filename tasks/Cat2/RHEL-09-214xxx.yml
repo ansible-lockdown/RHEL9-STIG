@@ -1,6 +1,6 @@
 ---
 
-- name: "MEDIUM | RHEL-09-214010 | PATCH | RHEL 9 must ensure cryptographic verification of vendor software packages."
+- name: "MEDIUM | RHEL-09-214010 | AUDIT | RHEL 9 must ensure cryptographic verification of vendor software packages."
   when: rhel_09_214010
   tags:
     - RHEL-09-214010
@@ -48,7 +48,7 @@
       vars:
         warn_control_id: "MEDIUM | RHEL-09-214010"
 
-- name: "MEDIUM | RHEL-09-214030 | PATCH | RHEL 9 must be configured so that the cryptographic hashes of system files match vendor values."
+- name: "MEDIUM | RHEL-09-214030 | AUDIT | RHEL 9 must be configured so that the cryptographic hashes of system files match vendor values."
   when:
     - rhel_09_214030
     - rhel9stig_disruption_high

@@ -738,7 +738,7 @@
         owner: root
       loop: "{{ discovered_sys_commands_owner.stdout_lines }}"
 
-- name: "MEDIUM | RHEL-09-232195 | PATCH | RHEL 9 system commands must be group-owned by root or a system account."
+- name: "MEDIUM | RHEL-09-232195 | AUDIT | RHEL 9 system commands must be group-owned by root or a system account."
   when: rhel_09_232195
   tags:
     - RHEL-09-232195
@@ -793,7 +793,7 @@
         owner: root
       loop: "{{ discovered_lib_files_owner.stdout_lines }}"
 
-- name: "MEDIUM | RHEL-09-232205 | PATCH | RHEL 9 library files must be group-owned by root or a system account."
+- name: "MEDIUM | RHEL-09-232205 | AUDIT | RHEL 9 library files must be group-owned by root or a system account."
   when: rhel_09_232205
   tags:
     - RHEL-09-232205
@@ -843,7 +843,7 @@
     - '/usr/lib'
     - '/usr/lib64'
 
-- name: "MEDIUM | RHEL-09-232215 | PATCH | RHEL 9 library directories must be group-owned by root or a system account."
+- name: "MEDIUM | RHEL-09-232215 | AUDIT | RHEL 9 library directories must be group-owned by root or a system account."
   when: rhel_09_232215
   tags:
     - RHEL-09-232215
@@ -948,7 +948,7 @@
     - '/etc/cron.weekly'
     - '/etc/crontab'
 
-- name: "MEDIUM | RHEL-09-232240 | PATCH | All RHEL 9 world-writable directories must be owned by root, sys, bin, or an application user."
+- name: "MEDIUM | RHEL-09-232240 | AUDIT | All RHEL 9 world-writable directories must be owned by root, sys, bin, or an application user."
   when:
     - rhel_09_232240
     - rhel9stig_disruption_high
@@ -1036,7 +1036,7 @@
       vars:
         warn_control_id: "MEDIUM | RHEL-09-232245"
 
-- name: "MEDIUM | RHEL-09-232250 | PATCH | All RHEL 9 local files and directories must have a valid group owner."
+- name: "MEDIUM | RHEL-09-232250 | AUDIT | All RHEL 9 local files and directories must have a valid group owner."
   when: rhel_09_232250
   tags:
     - RHEL-09-232250
@@ -1079,7 +1079,7 @@
       vars:
         warn_control_id: "MEDIUM | RHEL-09-232250"
 
-- name: "MEDIUM | RHEL-09-232255 | PATCH | All RHEL 9 local files and directories must have a valid owner."
+- name: "MEDIUM | RHEL-09-232255 | AUDIT | All RHEL 9 local files and directories must have a valid owner."
   when: rhel_09_232255
   tags:
     - RHEL-09-232255

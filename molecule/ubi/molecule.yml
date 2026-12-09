@@ -35,9 +35,8 @@ provisioner:
         ansible_become: false
         setup_audit: true
         run_audit: true
-        # audit_git_version intentionally omitted: vars/audit.yml derives it from
-        # benchmark_version (loaded via include_vars, which outranks host vars),
-        # so a value here is inert. Pin a QA branch at run time instead:
+        # audit_git_version intentionally omitted: defaults/main/audit.yml derives it
+        # from benchmark_version. To test an unmerged audit branch, set it here or run:
         #   molecule converge -s ubi -- --extra-vars 'audit_git_version=<branch>'
         skip_reboot: true
         system_is_container: true

@@ -196,16 +196,15 @@
 - name: "PRELIM | Discover auditd_logfile_path"
   when:
     - rhel9stig_auditd_required
-    - rhel_09_653085 or
+    - rhel_09_653030 or
+      rhel_09_653080 or
       rhel_09_653085 or
       rhel_09_653090
   tags: always
-  ansible.builtin.shell: |
-    set -o pipefail
-    grep ^log_file /etc/audit/auditd.conf | awk '{ print $NF }'
-  args:
-    executable: "{{ rhel9stig_shell_executable }}"
+  ansible.builtin.command: >-
+    awk -F'=' '/^[[:space:]]*log_file[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); p = $2 } END { print (p == "" ? "/var/log/audit/audit.log" : p) }' /etc/audit/auditd.conf
   changed_when: false
+  check_mode: false
   register: discovered_auditd_logfile
 
 - name: "PRELIM | Discover auditd rules files"

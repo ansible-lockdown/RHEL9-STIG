@@ -11,7 +11,7 @@ This `molecule/` directory ships two scenarios. Pick the right one before runnin
 | **When to use** | Every QA cycle, before merging/pushing. This is the **gating scenario**. | Occasional sanity check against Red Hat's upstream UBI image (e.g. confirm role still applies on the registry image, not just on the Rocky variant). |
 | **Container image** | `rockylinux/rockylinux:9-ubi-init` | `redhat/ubi9-init:latest` |
 | **Container name** | `rhel9-stig-qa` | `rhel9-stig-ubi` |
-| **`audit_git_version`** | not pinned in the scenario - derived from `benchmark_version` via `vars/audit.yml`; override at run time with `--extra-vars` | same - derived from `benchmark_version`, so it cannot drift |
+| **`audit_git_version`** | not pinned in the scenario - derived from `benchmark_version` in `defaults/main/audit.yml`; override in the scenario vars or with `--extra-vars` | same - derived from `benchmark_version`, so it cannot drift |
 | **`rhel9stig_disruption_high`** | `true` (exercises full code path) | `false` (conservative) |
 | **`fetch_audit_output`** | `true` (auto-copies audit JSONs out to `_temp_fetched_audits/`) | not set (audit results stay inside the container; `docker cp` them out manually) |
 | **`prepare.yml` package set** | Full (audit, aide, chrony, rsyslog, logrotate, cronie, acl, kmod, dnf-plugins-core, python3-libselinux, python3-policycoreutils, python3-dnf-plugin-versionlock, tmux, git, procps-ng, openssl-pkcs11, opensc) | Subset; some packages aren't in UBI repos so installs run with `ignore_errors: true` |
@@ -218,7 +218,7 @@ RHEL 9 / Rocky 9 ship Python 3.9 by default with full `dnf` Python bindings, so 
 
 ## Overriding the audit branch
 
-The audit branch is **not** set in the molecule scenarios. It derives from `benchmark_version` in `defaults/main.yml`, which `vars/audit.yml` expands to `benchmark_{{ benchmark_version }}` and loads via `include_vars`. So bumping `benchmark_version` moves both scenarios in lock-step - there is no per-scenario pin to keep in sync (or to drift).
+The audit branch is **not** set in the molecule scenarios. `defaults/main/audit.yml` sets `audit_git_version: "benchmark_{{ benchmark_version }}"`, and `benchmark_version` is in `defaults/main/main.yml`. So bumping `benchmark_version` moves both scenarios in lock-step - there is no per-scenario pin to keep in sync (or to drift).
 
 If you're QA'ing a feature branch on `RHEL9-STIG-Audit` that hasn't been merged yet, override at run time with extra-vars:
 
@@ -226,7 +226,7 @@ If you're QA'ing a feature branch on `RHEL9-STIG-Audit` that hasn't been merged 
 molecule converge -- --extra-vars 'audit_git_version=<your-qa-branch>'
 ```
 
-`include_vars` (precedence 18) outranks molecule play/host vars, so a value set in `molecule.yml`/`converge.yml` would be ignored - `--extra-vars` (precedence 22) is the only way to override the audit branch at run time.
+Because it is a role default, a value set in `molecule.yml` or `converge.yml` (or in an inventory) also overrides it. `--extra-vars` is the quickest way for a one-off run, since nothing has to be edited.
 
 ## Where to ask for help
 
