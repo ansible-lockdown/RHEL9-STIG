@@ -1,106 +1,178 @@
 ---
-# defaults file for rhel9-stig
-# WARNING:
-# These values may be overridden by other vars-setting options(e.g. like the below 'container_vars_file'), as explained here:
+# Defaults for the RHEL 9 STIG role (DISA RHEL 9 STIG; release set by benchmark_version).
+#
+# How this file is laid out
+# - The first sections are role-wide: metadata, scope and risk, the host environment, how the
+#   role runs, and the audit switches.
+# - Then one section per task file, in the order tasks/main.yml runs them. Each section lists the
+#   rule toggles for the controls in that file, in task order, and then the settings that file
+#   reads.
+# - A rule toggle (rhel_09_NNNNNN) is true to remediate the control and false to skip it. A control
+#   also runs only when its CAT is enabled (rhel9stig_cat1/2/3).
+#
+# Precedence: inventory, group_vars, host_vars and extra vars all override these defaults.
+# Values the role sets for itself and does not expect you to change (OS minimums, the DoW cipher
+# and MAC lists, run-time flags) are defaulted in vars/main.yml instead, and the per-OS and
+# container files under vars/ are loaded on top. See
 # https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_variables.html#variable-precedence-where-should-i-put-a-variable
 
-## metadata for Audit benchmark
+## ================================================================================================
+## Role metadata
+## ================================================================================================
+# Benchmark identity. benchmark_version also picks the audit content branch (benchmark_<version>)
+# and names the audit output files.
+
+# STIG release this role implements, dotted: VxRy is written 'vx.y.0'.
 benchmark_version: 'v2.9.0'
 
-## Benchmark name used by auditing control role
-# The audit variable found at the base
+# Benchmark name used by the audit, the local facts and the CI pipelines. Do not change.
 benchmark: RHEL9-STIG
 
-# Whether to skip the OS check for supported OS's
-# Supported OSs will not need for this to be changed - see README e.g. CentOS
+# Skip the supported-OS check in tasks/main.yml. Leave false on RHEL, Rocky, Alma and Oracle 9;
+# set true only to run on an unsupported derivative such as CentOS Stream, at your own risk.
 skip_os_check: false
 
-## Switching on/off specific STIG categories
-# These variables govern whether the tasks of a particular CAT are to be executed when running the role.
-# E.g: If you want to execute the tasks of CAT I you should set the "_cat1" variable to true.
-# If you do not want the tasks from that CAT to get executed you simply set the variable to "false".
+## ================================================================================================
+## Scope and risk
+## ================================================================================================
+# Which parts of the benchmark run, and how far the role may go.
+
+# Run the CAT I (high severity) task files under tasks/Cat1/. Set false to skip all of them.
 rhel9stig_cat1: true
+
+# Run the CAT II (medium severity) task files under tasks/Cat2/.
 rhel9stig_cat2: true
+
+# Run the CAT III (low severity) task files under tasks/Cat3/.
 rhel9stig_cat3: true
 
-# Disruption is high
-## Run tests that are considered higher risk and could have a system impact if not properly tested
-## Default false
-## Will be fine if clean new un-configured build
+# Allow changes that can disrupt a running system: enabling FIPS mode, resetting the crypto policy,
+# locking accounts, loading fapolicyd rules and similar. With false, most of those controls report a
+# warning instead. Safe on a fresh build; test before enabling on an existing host. The firewall zone
+# change (RHEL-09-251020) does not read this setting; turn it off with rhel_09_251020.
 rhel9stig_disruption_high: false
 
-# Place to find the container yml file for your environment - /vars/...
+## ================================================================================================
+## Host environment
+## ================================================================================================
+# Describe the host so the role skips what does not apply to it.
+
+# File under vars/ loaded when the host is a container. It turns off the toggles that cannot
+# apply inside a container.
 container_vars_file: is_container.yml
 
-# rhel9stig is left off the front of this var for consistency in testing pipeline
-# system_is_ec2 toggle will disable tasks that fail on Amazon EC2 instances. Set true to skip and false to run tasks
+# Set true on Amazon EC2 instances to skip the tasks known to fail there. Unprefixed on purpose:
+# the testing pipeline sets it for every role.
 system_is_ec2: false
 
-# Create managed not custom local_facts files
-create_benchmark_facts: true
-ansible_facts_path: /etc/ansible/facts.d
-
-# Connecting user, due to the way many users work differently this is to try and assist the use of connecting user if required
-# This is useful when part of kickstart build or running as root and not defining the ansible_user option
-# used @ RHEL-09-411015
-rhel9stig_default_user: root
-rhel9stig_connecting_user: "{{ ansible_facts['env']['SUDO_USER'] | default(rhel9stig_default_user) }}"
-rhel9stig_playbook_user: "{{ ansible_user | default(rhel9stig_connecting_user) }}"
-
-# Whether to skip the system reboot before audit
-# System will reboot if false, can give better audit results
-skip_reboot: true
-
-# default value will change to true but won't reboot if not enabled but will error
-change_requires_reboot: false
-
-# system acts or requires router networking options
+# Set true if the host routes traffic, so the IPv4/IPv6 forwarding controls are not enforced.
 rhel9stig_system_is_router: false
 
-###
-### Settings for associated Audit role using syver
-###
+# Set true if a graphical display manager is approved on this host. With false, the role makes
+# sure it is neither installed (RHEL-09-215070) nor the default boot target (RHEL-09-211030).
+rhel9stig_gui_approved: false
 
-###########################################
-### Syver is required on the remote host ###
-### vars/auditd.yml for other settings  ###
+# Whether a graphical desktop is present. Detected at run time from the GNOME install; override only
+# if detection is wrong.
+rhel9stig_gui: "{{ prelim_gnome_present.stat.exists | default(false) }}"
 
-## Audit setup
-# Audits are carried out using syver. This variable
-# determines whether execution of the role prepares for auditing
-# by installing the required binary.
+# Set false if the host must not run an SSH server. Containers set it false.
+rhel9stig_sshd_required: true
+
+# Set false if auditd is not used on this host. Containers set it false.
+rhel9stig_auditd_required: true
+
+## ================================================================================================
+## Connection and run behavior
+## ================================================================================================
+# Who is running the role, and what it does around the run.
+
+# Account assumed when no sudo user can be detected (for example a kickstart run as root).
+rhel9stig_default_user: root
+
+# Account that started the run, from SUDO_USER, else rhel9stig_default_user.
+rhel9stig_connecting_user: "{{ ansible_facts['env']['SUDO_USER'] | default(rhel9stig_default_user) }}"
+
+# Account running the playbook. RHEL-09-411015 never changes this account, so the role cannot
+# lock itself out.
+rhel9stig_playbook_user: "{{ ansible_user | default(rhel9stig_connecting_user) }}"
+
+# Skip the reboot at the end of remediation. With false the host reboots when a change requires it,
+# which gives more accurate post-remediation audit results.
+skip_reboot: true
+
+# Write the role's local facts file, recording the benchmark and which CATs ran.
+create_benchmark_facts: true
+
+# Directory for the local facts file written when create_benchmark_facts is true.
+ansible_facts_path: /etc/ansible/facts.d
+
+## ================================================================================================
+## Audit
+## ================================================================================================
+# The audit runs the paired RHEL9-STIG-Audit content with the syver binary before and after
+# remediation. Binary, content source and output file settings are in defaults/main/audit.yml.
+
+# Install the audit binary and fetch the audit content on the host.
 setup_audit: false
 
-## Enable audits to run - this runs the audit and get the latest content
-# This variable governs whether the audit using the
-# separately maintained audit role using syver
-# is carried out.
-# This runs the audit and gets the latest content
+# Run the audit before and after remediation. Needs setup_audit, or the binary and content in place.
 run_audit: false
-# Run heavy tests - some tests can have more impact on a system enabling these can have greater impact on a system
+
+# Include the audit's heavier tests. They take longer and add load to the host while they run.
 audit_run_heavy_tests: true
 
-## Only run Audit do not remediate
+# Run only the audit; make no changes to the host.
 audit_only: false
 
-## Ability to collect and take audit files moving to a centralized location
-# This enables the collection of the files from the host
+# Collect the audit result files after the run, with the method below.
 fetch_audit_output: false
 
-# Method of getting,uploading the summary files
-## Ensure access and permissions are available for these to occur.
-## options are
-# fetch - fetches from server and moves to location on the ansible controller (could be a mount point available to controller)
-# copy - copies file to a location available to the managed node
+# How the result files are collected. Options:
+# - fetch: copy them to audit_output_destination on the Ansible controller.
+# - copy: copy them to audit_output_destination on the managed host itself (for example a share).
 audit_output_collection_method: fetch
 
-# Location to put the audit files
+# Where collected audit result files are written. The directory must exist and be writable.
 audit_output_destination: /opt/audit_summaries/
 
-### Audit Settings ##
-####### END ########
+## ================================================================================================
+## tasks/prelim.yml - facts and choices made before any control runs
+## ================================================================================================
+# These shape how later controls behave rather than enabling any one control.
 
-#### CAT 1
+# Set true when authselect manages PAM on the host. PAM changes are then written to the custom
+# profile below and applied with authselect apply-changes, so they survive authselect regenerating
+# /etc/pam.d. A host on any other profile is moved onto the custom profile, copied from the profile
+# in use with its features kept, only when rhel9stig_disruption_high is also true. If false, or
+# authselect is not in use on the host, the files under /etc/pam.d are edited directly.
+rhel9stig_uses_authselect: false
+
+# Name of the custom profile created and selected under /etc/authselect/custom/.
+rhel9stig_authselect_custom_profile: minimal
+
+# authselect refuses to select the custom profile when /etc/pam.d was edited outside authselect,
+# for example by an earlier run with rhel9stig_uses_authselect false. Set true to pass --force, which
+# replaces those files with the profile before the role reapplies its settings. Other local PAM edits
+# are lost.
+rhel9stig_authselect_force_select: false
+
+# Earlier name for rhel9stig_uses_authselect, inverted, kept for existing inventories. Derived
+# from it by default; setting it false still selects the authselect path.
+rhel9stig_add_faillock_without_authselect: "{{ not rhel9stig_uses_authselect }}"
+
+# Append the subpolicies below to the FIPS crypto policy, giving for example FIPS:AD-SUPPORT.
+rhel9stig_additional_fips_crypto_subpolicies: false
+
+# Subpolicies to append when the switch above is true, for example AD-SUPPORT, NO-ENFORCE-EMS
+# or PQ. The STIG check text for RHEL-09-215105 and RHEL-09-672020 requires exactly FIPS, so any
+# subpolicy is a finding that needs an AO exception.
+rhel9stig_additional_fips_crypto_subpolicies_list: []
+
+## ================================================================================================
+## tasks/Cat1/RHEL-09-2xxxxx.yml - CAT I: system, packages, crypto policy, SSH and desktop
+## ================================================================================================
+# Rule toggles
 rhel_09_211010: true
 rhel_09_211045: true
 rhel_09_211050: true
@@ -110,24 +182,98 @@ rhel_09_214020: true
 rhel_09_214025: true
 rhel_09_215015: true
 rhel_09_215060: true
+rhel_09_215100: true
+rhel_09_215105: true
 rhel_09_231190: true
 rhel_09_252070: true
 rhel_09_252075: true
 rhel_09_255040: true
 rhel_09_255050: true
+rhel_09_255064: true
+rhel_09_255065: true
+rhel_09_255070: true
+rhel_09_255075: true
 rhel_09_271040: true
+
+# Settings used by this file
+
+# Set true if this host is an approved FTP server, so the FTP server package is kept.
+rhel9stig_is_ftp_server: false
+
+# Set true if this host is an approved TFTP server, so the TFTP server package is kept.
+rhel9stig_is_tftp_server: false
+
+## ================================================================================================
+## tasks/Cat1/RHEL-09-4xxxxx.yml - CAT I: root account and SELinux
+## ================================================================================================
+# Rule toggles
 rhel_09_411100: true
 rhel_09_431010: true
+
+## ================================================================================================
+## tasks/Cat1/RHEL-09-6xxxxx.yml - CAT I: passwords, FIPS mode and crypto policy
+## ================================================================================================
+# Rule toggles
 rhel_09_611025: true
 rhel_09_671010: true
+rhel_09_671020: true
 rhel_09_672020: true
+rhel_09_672050: true
 
-#### CAT 2
+## ================================================================================================
+## tasks/Cat2/RHEL-09-211xxx.yml - Updates, logon banner and systemd services
+## ================================================================================================
+# Rule toggles
 rhel_09_211015: true
 rhel_09_211020: true
 rhel_09_211030: true
 rhel_09_211040: true
 rhel_09_211055: true
+
+# Settings used by this file
+
+# Collapse the banner's line breaks into spaces, so the text matches the single-line form
+# the DISA check expects. Set false to keep the formatted banner as written.
+rhel9stig_workaround_for_disa_benchmark: true
+
+# Banner text written to /etc/issue and the GNOME login screen. Built from rhel9stig_logon_banner_nice.
+rhel9stig_logon_banner: "{{ rhel9stig_workaround_for_disa_benchmark | ternary(
+        rhel9stig_logon_banner_nice | regex_replace('(?s)(?<!\\n)\\n(?!(\n|$))', ' '),
+        rhel9stig_logon_banner_nice) }}"
+
+# The Standard Mandatory DoW Notice and Consent Banner, formatted for reading. Edit the text here.
+rhel9stig_logon_banner_nice: |
+    You are accessing a U.S. Government (USG) Information System (IS) that is
+    provided for USG-authorized use only.
+
+    By using this IS (which includes any device attached to this IS), you consent
+    to the following conditions:
+
+    -The USG routinely intercepts and monitors communications on this IS for
+    purposes including, but not limited to, penetration testing, COMSEC monitoring,
+    network operations and defense, personnel misconduct (PM), law enforcement
+    (LE), and counterintelligence (CI) investigations.
+
+    -At any time, the USG may inspect and seize data stored on this IS.
+
+    -Communications using, or data stored on, this IS are not private, are subject
+    to routine monitoring, interception, and search, and may be disclosed or used
+    for any USG-authorized purpose.
+
+    -This IS includes security measures (e.g., authentication and access controls)
+    to protect USG interests--not for your personal benefit or privacy.
+
+    -Notwithstanding the above, using this IS does not constitute consent to PM, LE
+    or CI investigative searching or monitoring of the content of privileged
+    communications, or work product, related to personal representation or services
+    by attorneys, psychotherapists, or clergy, and their assistants. Such
+    communications and work product are private and confidential. See User
+    Agreement for details.
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-212xxx.yml - Boot loader and boot-time kernel arguments
+## ================================================================================================
+# Rule toggles
 rhel_09_212010: true
 rhel_09_212015: true
 rhel_09_212025: true
@@ -135,6 +281,25 @@ rhel_09_212030: true
 rhel_09_212035: true
 rhel_09_212040: true
 rhel_09_212045: true
+
+# Settings used by this file
+
+# Set the GRUB2 superuser password from rhel9stig_bootloader_password_hash. Off by default so
+# the role never sets a placeholder password.
+rhel9stig_set_bootloader_password: false # pragma: allowlist secret
+
+# GRUB2 superuser name. RHEL-09-212020 treats a common name such as root, admin or
+# administrator as a finding, so set your own name before enabling rhel9stig_set_bootloader_password.
+rhel9stig_grub_superuser: root
+
+# GRUB2 password hash, from grub2-mkpasswd-pbkdf2. Replace the placeholder before enabling
+# rhel9stig_set_bootloader_password; store the real value in a vault.
+rhel9stig_bootloader_password_hash: 'grub.pbkdf2.sha512.changethispassword'  # pragma: allowlist secret
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-213xxx.yml - Kernel parameters, modules and core dumps
+## ================================================================================================
+# Rule toggles
 rhel_09_213010: true
 rhel_09_213015: true
 rhel_09_213020: true
@@ -157,8 +322,30 @@ rhel_09_213100: true # Does not apply if 213040 is true conditional on task
 rhel_09_213105: true
 rhel_09_213110: true
 rhel_09_213115: true
+
+# Settings used by this file
+
+# sysctl drop-in file the audit expects the kernel parameters in.
+rhel9stig_sysctl_file_default: /etc/sysctl.d/99-sysctl.conf
+
+# sysctl file per parameter family, for the audit.
+rhel9stig_sysctl_file:
+  fs: "{{ rhel9stig_sysctl_file_default }}"
+  kernel: "{{ rhel9stig_sysctl_file_default }}"
+  network: "{{ rhel9stig_sysctl_file_default }}"
+  user: "{{ rhel9stig_sysctl_file_default }}"
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-214xxx.yml - Package signature and file hash verification
+## ================================================================================================
+# Rule toggles
 rhel_09_214010: true
 rhel_09_214030: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-215xxx.yml - Required and prohibited packages
+## ================================================================================================
+# Rule toggles
 rhel_09_215010: true
 rhel_09_215020: true
 rhel_09_215025: true
@@ -175,10 +362,33 @@ rhel_09_215080: true
 rhel_09_215085: true
 rhel_09_215090: true
 rhel_09_215095: true
-rhel_09_215100: true
 rhel_09_215101: true
-rhel_09_215105: true
 
+# Settings used by this file
+
+# Set true if EPEL is needed: the repository is then disabled rather than the package removed
+# (RHEL-09-215035).
+rhel9stig_epel_required: false
+
+# Set true if nfs-utils is needed. gssproxy is a dependency of nfs-utils, so RHEL-09-215045
+# (gssproxy) is then skipped; RHEL-09-215025 and RHEL-09-215045 are both affected.
+rhel9stig_nfs_utils_required: false
+
+# Packages the host needs. When true, the audit does not expect the package to be absent.
+# The remediation tasks do not read these settings.
+rhel9stig_sendmail_required: false
+rhel9stig_ypserv_required: false
+rhel9stig_rsh_server_required: false
+rhel9stig_telnet_server_required: false
+rhel9stig_gssproxy_required: false
+rhel9stig_iprutils_required: false
+rhel9stig_tuned_required: false
+rhel9stig_quagga_required: false
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-231xxx.yml - File systems and mount options
+## ================================================================================================
+# Rule toggles
 rhel_09_231010: true
 rhel_09_231015: true
 rhel_09_231035: true
@@ -212,6 +422,16 @@ rhel_09_231175: true
 rhel_09_231180: true
 rhel_09_231185: true
 rhel_09_231200: true
+
+# Settings used by this file
+
+# Mount point of the file system holding user home directories.
+rhel9stig_home_filesystem: '/home'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-232xxx.yml - File and directory permissions and ownership
+## ================================================================================================
+# Rule toggles
 rhel_09_232010: true
 rhel_09_232015: true
 rhel_09_232020: true
@@ -267,6 +487,25 @@ rhel_09_232255: true
 rhel_09_232260: true
 rhel_09_232270: true
 
+# Settings used by this file
+
+# Syslog daemon in use, rsyslogd or syslog-ng. Added to the audit tools list below.
+rhel9stig_syslog_binary: rsyslogd
+
+# Audit tool binaries whose mode, owner and group are enforced.
+rhel9stig_audit_bins:
+  - '/usr/sbin/auditctl'
+  - '/usr/sbin/aureport'
+  - '/usr/sbin/ausearch'
+  - '/usr/sbin/autrace'
+  - '/usr/sbin/auditd'
+  - '/usr/sbin/{{ rhel9stig_syslog_binary }}'  # Note you may not need this is container
+  - '/usr/sbin/augenrules'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-251xxx.yml - Firewall and network interfaces
+## ================================================================================================
+# Rule toggles
 rhel_09_251010: true
 rhel_09_251015: true
 rhel_09_251020: true
@@ -274,16 +513,73 @@ rhel_09_251030: true
 rhel_09_251035: true
 rhel_09_251040: true
 rhel_09_251045: true
+
+# Settings used by this file
+
+# Firewalld zone the default interface is moved into (deny-all, allow-by-exception), and the
+# interface to move, as a name or a list of names. The interface defaults to the one carrying the
+# default IPv4 route, or to none on a host without one; then no interface is moved and the role warns.
+rhel9stig_custom_firewall:
+  zone: "drop"
+  interface: "{{ ansible_facts['default_ipv4']['interface'] | default('') }}"
+
+# Services or ports (for example 8443/tcp or 60000-61000/udp) allowed through that zone. Keep ssh in
+# the list, or the role cuts off its own connection. The ssh service is port 22; if sshd listens on
+# another port, add that port too (for example 2222/tcp).
+rhel9stig_white_list_services:
+  - ssh
+
+# Interfaces allowed to be in promiscuous mode. The placeholder 'none' allows none.
+rhel9stig_promisc_if:
+  - none
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-252xxx.yml - Time, DNS, mail and NetworkManager
+## ================================================================================================
+# Rule toggles
 rhel_09_252010: true
 rhel_09_252015: true
 rhel_09_252020: true
-rhel_09_252030: true
-rhel_09_252035: true
 rhel_09_252040: true
+rhel_09_252035: true
 rhel_09_252045: true
 rhel_09_252050: true
 rhel_09_252060: true
 rhel_09_252065: true
+
+# Settings used by this file
+
+# Authoritative time servers written to /etc/chrony.conf.
+rhel9stig_time_synchronization_servers:
+  - '0.us.pool.ntp.mil'
+  - '1.us.pool.ntp.mil'
+
+# Options for each chrony server line. maxpoll may not exceed 16.
+rhel9stig_chrony_server_options: "iburst maxpoll 16"  # Max Setting is maxpoll 16
+
+# NetworkManager DNS mode. Options:
+# - default: NetworkManager rewrites /etc/resolv.conf from the active connections.
+# - none: NetworkManager leaves /etc/resolv.conf alone (DNS managed manually or by another service).
+# - systemd-resolved: systemd-resolved manages DNS.
+rhel9stig_dns_processing_mode: 'none'
+
+# IPv4 name servers written to /etc/resolv.conf. The STIG needs at least two. Optional,
+# not set by default:
+# rhel9stig_dns_ip6_servers: ['2001:4860:4860::8888', '2001:4860:4860::8844']
+# rhel9stig_resolv_domains: [example.com]
+# rhel9stig_resolv_search_options: example.com example1.com
+# rhel9stig_resolv_dns_options: 'timeout:2 rotate'
+rhel9stig_dns_ip4_servers:
+  - 8.8.8.8
+  - 8.8.4.4
+
+# Postfix smtpd_client_restrictions, to stop unrestricted mail relaying.
+rhel9stig_postfix_client_conf: permit_mynetworks,reject
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-253xxx.yml - IPv4 network kernel parameters
+## ================================================================================================
+# Rule toggles
 rhel_09_253010: true
 rhel_09_253015: true
 rhel_09_253020: true
@@ -298,6 +594,11 @@ rhel_09_253060: true
 rhel_09_253065: true
 rhel_09_253070: true
 rhel_09_253075: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-254xxx.yml - IPv6 network kernel parameters
+## ================================================================================================
+# Rule toggles
 rhel_09_254010: true
 rhel_09_254015: true
 rhel_09_254020: true
@@ -305,6 +606,11 @@ rhel_09_254025: true
 rhel_09_254030: true
 rhel_09_254035: true
 rhel_09_254040: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-255xxx.yml - SSH server and client
+## ================================================================================================
+# Rule toggles
 rhel_09_255010: true
 rhel_09_255015: true
 rhel_09_255020: true
@@ -312,10 +618,6 @@ rhel_09_255025: true
 rhel_09_255030: true
 rhel_09_255035: true
 rhel_09_255045: true
-rhel_09_255064: true
-rhel_09_255065: true
-rhel_09_255070: true
-rhel_09_255075: true
 rhel_09_255080: true
 rhel_09_255085: true
 rhel_09_255090: true
@@ -334,8 +636,87 @@ rhel_09_255155: true
 rhel_09_255160: true
 rhel_09_255165: true
 rhel_09_255175: true
-## CAT2 171xxx graphical login banner (when rhel9stig_gui)
+
+# Settings used by this file
+
+# Main sshd configuration file.
+rhel9stig_sshd_config_file: /etc/ssh/sshd_config
+
+# sshd drop-in directory pattern, for the audit.
+rhel9stig_sshd_config_include_conf: /etc/ssh/sshd_config.d/*.conf
+
+# Banner shown before SSH login (Banner).
+rhel9stig_sshd_config_banner_file: /etc/issue
+
+# Ciphers and MACs the audit expects. The crypto policy sets the real values; these follow the
+# DoW lists in vars/main.yml.
+rhel9stig_sshd_config_ciphers: "{{ rhel9stig_dod_ciphers }}"
+rhel9stig_sshd_config_macs: "{{ rhel9stig_dod_macs }}"
+
+# ClientAliveCountMax. Must be 1.
+rhel9stig_sshd_config_clientalivecountmax: 1
+
+# ClientAliveInterval in seconds. 600 or less.
+rhel9stig_sshd_config_clientaliveinterval: 600  # max 600
+
+# sshd settings, written as the sshd keyword values. Quoted 'yes' and 'no' must stay quoted:
+# unquoted, YAML reads them as booleans.
+# GSSAPIAuthentication.
+rhel9stig_sshd_config_gssapiauth: 'no'
+
+# HostbasedAuthentication.
+rhel9stig_sshd_config_hostauth: 'no'
+
+# IgnoreUserKnownHosts.
+rhel9stig_sshd_config_ignoreknownhosts: 'yes'
+
+# IgnoreRhosts.
+rhel9stig_sshd_config_ignorerhosts: 'yes'
+
+# KerberosAuthentication.
+rhel9stig_sshd_config_kerbauth: 'no'
+
+# PrintLastLog.
+rhel9stig_sshd_config_lastlog: 'yes'
+
+# LogLevel.
+rhel9stig_sshd_config_loglevel: VERBOSE
+
+# PubkeyAuthentication.
+rhel9stig_sshd_config_pubkeyauth: 'yes'
+
+# PermitRootLogin.
+rhel9stig_sshd_config_permitroot: 'no'
+
+# UsePrivilegeSeparation, for the audit. The STIG has no control for it, and OpenSSH 9 no longer
+# uses the keyword.
+rhel9stig_sshd_config_privsep: sandbox
+
+# RekeyLimit: data and time before the session key is renegotiated.
+rhel9stig_sshd_config_rekeylimit: '1G 1h'
+
+# StrictModes.
+rhel9stig_sshd_config_strictmodes: 'yes'
+
+# PermitUserEnvironment.
+rhel9stig_sshd_config_userenv: 'no'
+
+# X11Forwarding.
+rhel9stig_sshd_config_x11forward: 'no'
+
+# X11UseLocalhost.
+rhel9stig_sshd_config_x11uselocal: 'yes'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-171xxx.yml - GNOME login banner
+## ================================================================================================
+# Rule toggles
 rhel_09_171011: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-271xxx.yml - Graphical desktop (GNOME)
+## ================================================================================================
+# Rule toggles
 rhel_09_271010: true
 rhel_09_271015: true
 rhel_09_271020: true
@@ -358,6 +739,10 @@ rhel_09_271105: true
 rhel_09_271110: true
 rhel_09_271115: true
 
+## ================================================================================================
+## tasks/Cat2/RHEL-09-291xxx.yml - USB, Bluetooth and wireless
+## ================================================================================================
+# Rule toggles
 rhel_09_291010: true
 rhel_09_291015: true
 rhel_09_291020: true
@@ -365,7 +750,10 @@ rhel_09_291030: true
 rhel_09_291035: true
 rhel_09_291040: true
 
-## CAT2 4xxxxx
+## ================================================================================================
+## tasks/Cat2/RHEL-09-411xxx.yml - Accounts, home directories and account lockout
+## ================================================================================================
+# Rule toggles
 rhel_09_411010: true
 rhel_09_411015: true
 rhel_09_411020: true
@@ -386,6 +774,43 @@ rhel_09_411090: true
 rhel_09_411095: true
 rhel_09_411105: true
 rhel_09_411110: true
+
+# Settings used by this file
+
+# Maximum password lifetime in days. The STIG allows up to 60.
+rhel9stig_pass_max_days: 60
+
+# Days after password expiry before the account is disabled. 35 or less.
+rhel9stig_user_inactive_days: '35'  # 35 or less is compliant
+
+# PATH that local initialization files may set. Entries outside the home directory are findings.
+rhel9stig_env_path: '$PATH:$HOME/.local/bin:$HOME/bin'
+
+# faillock settings. deny: failed attempts before lockout, 3 or less and not 0.
+rhel9stig_faillock_deny: '3'  # 3 or less but not 0
+
+# fail_interval: window in seconds for counting failures, 900 or less and not 0.
+rhel9stig_faillock_fail_interval: '900'  # 900 or less is required not '0'
+
+# unlock_time: 0 keeps the account locked until an administrator unlocks it. Use another
+# value only if documented.
+rhel9stig_faillock_unlock_time: 0  # should be set to 0 unless documented
+
+# Directory where faillock records failures.
+rhel9stig_faillock_dir: '/var/log/faillock'
+
+# Accounts to remove as unnecessary.
+rhel9stig_unnecessary_accounts:
+  - ftp
+  - games
+
+# Also remove those accounts' home directories and mail spool.
+rhel9stig_remove_unnecessary_user_files: false
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-412xxx.yml - Login delay, idle sessions and default umask
+## ================================================================================================
+# Rule toggles
 rhel_09_412035: true
 rhel_09_412045: true
 rhel_09_412050: true
@@ -394,22 +819,61 @@ rhel_09_412060: true
 rhel_09_412065: true
 rhel_09_412070: true
 rhel_09_412080: true
+
+# Settings used by this file
+
+# FAIL_DELAY in /etc/login.defs, seconds between failed logon prompts. 4 or more.
+rhel9stig_login_defs_fail_delay: '4'
+
+# StopIdleSessionSec in systemd-logind, seconds before an idle session ends. 600 or less.
+rhel9stig_logind_conf_stopsessionidle: '600'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-431xxx.yml - SELinux
+## ================================================================================================
+# Rule toggles
 rhel_09_431015: true
 rhel_09_431016: true
-rhel_09_431020: true
 rhel_09_431025: true
 rhel_09_431030: true
+rhel_09_431020: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-432xxx.yml - sudo and su
+## ================================================================================================
+# Rule toggles
 rhel_09_432010: true
 rhel_09_432015: true
 rhel_09_432020: true
 rhel_09_432025: true
 rhel_09_432030: true
 rhel_09_432035: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-433xxx.yml - fapolicyd
+## ================================================================================================
+# Rule toggles
 rhel_09_433010: true
 rhel_09_433015: true
 rhel_09_433016: true
 
-### CAT2 61xxxx
+# Settings used by this file
+
+# Allow the role to write fapolicyd rules. Also needs rhel9stig_disruption_high.
+rhel9stig_allow_fapolicy_updates: false
+
+# Rules added to the fapolicyd allow list, so Ansible's own temporary files keep working once
+# fapolicyd enforces.
+rhel9stig_fapolicy_white_list:
+  - '# Allow Ansible'
+  - "allow perm=any trust=1 : dir={{ ansible_facts['env']['PWD'] }}/.ansible/"
+  - 'allow perm=any trust=1 : dir=/root/.ansible/'
+  - 'allow perm=any trust=1 : dir=/tmp/ansible/'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-611xxx.yml - PAM, password quality and sudo authentication
+## ================================================================================================
+# Rule toggles
 rhel_09_611010: true
 rhel_09_611030: true
 rhel_09_611035: true
@@ -435,38 +899,163 @@ rhel_09_611135: true
 rhel_09_611140: true
 rhel_09_611145: true
 rhel_09_611155: true
+rhel_09_611185: true
 rhel_09_611160: true
 rhel_09_611165: true
 rhel_09_611170: true
 rhel_09_611175: true
 rhel_09_611180: true
-rhel_09_611185: true
 rhel_09_611190: true
 rhel_09_611195: true
 rhel_09_611200: true
 
-### CAT2 63xxxx
+# Settings used by this file
+
+# Minimum password lifetime in days. 1 or more.
+rhel9stig_pass_min_days: 1
+
+# Minimum password length. 15 or more.
+rhel9stig_pass_minlen: '15'
+
+# pam_pwquality retry: attempts before the password change fails. Between 1 and 3.
+rhel9stig_pam_retry: '3'  # must be set between 1-3, anything else is a failure
+
+# Hashing rounds for pam_unix password hashes. 100000 or more.
+rhel9stig_pam_rounds: '100000'
+
+# pwquality.conf settings. Negative credits require at least that many characters of the class:
+# dcredit digits, lcredit lower case, ocredit special, ucredit upper case.
+rhel9stig_pwquality_dcredit: -1
+rhel9stig_pwquality_lcredit: -1
+rhel9stig_pwquality_ocredit: -1
+rhel9stig_pwquality_ucredit: -1
+
+# dictcheck: 1 rejects dictionary words.
+rhel9stig_pwquality_dictcheck: 1
+
+# difok: characters that must differ from the old password. 8 or more.
+rhel9stig_pwquality_difok: 8
+
+# maxclassrepeat: longest run of characters of the same class. 4 or less.
+rhel9stig_pwquality_maxclassrepeat: 4
+
+# maxrepeat: longest run of the same character. 3 or less.
+rhel9stig_pwquality_maxrepeat: 3
+
+# minclass: character classes required. 4.
+rhel9stig_pwquality_minclass: 4
+
+# Accounts whose NOPASSWD sudo rules are left in place, for example cloud image users.
+rhel9stig_sudoers_exclude_nopasswd_list:
+  - ec2-user
+  - vagrant
+
+# Set true if a smart card reader is used, so the pcscd socket and smart card packages are managed.
+rhel9stig_smartcard_reader: false
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-631xxx.yml - PKI authentication and SSSD
+## ================================================================================================
+# Rule toggles
 rhel_09_631010: true
 rhel_09_631015: true
 rhel_09_631020: true
-### CAT2 65xxxx
+
+# Settings used by this file
+
+# Configure SSSD certificate mapping. Set the domain and rule below first.
+rhel9stig_sssd_configure: false
+
+# Your SSSD domain and certificate mapping rule name.
+rhel9stig_sssd:
+  domain: example.com
+  rulename: rule_name
+
+# certmap section written to sssd.conf. Adjust matchrule and maprule to your PKI.
+rhel9stig_sssd_config_certmap: |
+  [certmap/{{ rhel9stig_sssd.domain }}/{{ rhel9stig_sssd.rulename }}]
+  matchrule = .*example@mil
+  maprule = (userCertificate;binary={cert!bin})
+  domains = {{ rhel9stig_sssd.domain }}
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-651xxx.yml - AIDE file integrity
+## ================================================================================================
+# Rule toggles
 rhel_09_651010: true
 rhel_09_651015: true
 rhel_09_651020: true
 rhel_09_651025: true
+
+# Settings used by this file
+
+# Install and configure AIDE. AIDE detects unauthorized changes to files; review its documentation
+# before enabling on a production host.
+rhel9stig_use_aide: true
+
+# Rebuild the AIDE database when it is older than this (for example 1w, 1d, 1h).
+rhel9stig_aide_db_file_age: 1w
+
+# Force a new AIDE database even if the current one is not that old.
+rhel9stig_aide_db_recreate: false
+
+# AIDE database written by a new scan.
+rhel9stig_aide_db_new_file: /var/lib/aide/aide.db.new.gz
+
+# Active AIDE database.
+rhel9stig_aide_db_file: /var/lib/aide/aide.db.gz
+
+# Scheduled AIDE check. The cron file path depends on the schedule.
+rhel9stig_aide_cron_file: /etc/cron.daily/aide  # NOTE the path may change if not running daily
+rhel9stig_aide_cron_day: '*'
+rhel9stig_aide_cron_hour: '4'
+rhel9stig_aide_cron_minute: '30'
+rhel9stig_aide_cron_job: '/usr/sbin/aide --check | /bin/mail -s "$HOSTNAME - Daily aide integrity check run" root@sysname.mil'
+rhel9stig_aide_cron_name: 'Aide Job runs Daily at 0430'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-652xxx.yml - rsyslog and remote log offload
+## ================================================================================================
+# Rule toggles
 rhel_09_652010: true
 rhel_09_652015: true
 rhel_09_652020: true
 rhel_09_652025: true
 rhel_09_652030: true
-rhel_09_653130: true  # audispd-plugins package (see RHEL-09-653130)
 rhel_09_652040: true
 rhel_09_652045: true
 rhel_09_652050: true
 rhel_09_652055: true
 rhel_09_652060: true
 
-### CAT2 65xxxx
+# Settings used by this file
+
+# Set true if this host receives syslog from other systems.
+rhel9stig_rsyslog_server: false
+
+# How logs are sent to the remote server. true uses the legacy @@ forwarding line; false uses
+# RainerScript with the TLS stream driver below, which is more secure and preferred.
+rhel9stig_rsyslog_legacy_offload: false
+
+# Remote syslog server address, port and legacy protocol prefix. RHEL-09-652055 writes the
+# forwarder only when the address is set; left empty, it writes nothing, warns, and removes the
+# placeholder forwarder (target 10.10.10.10) that earlier releases wrote. The RainerScript
+# forwarder always uses TCP; the prefix applies to the legacy line only.
+rhel9stig_rsyslog_remote_server_ip: ''
+rhel9stig_rsyslog_remote_server_port: 9999
+rhel9stig_rsyslog_remote_server_protocol: '@@'
+
+# RainerScript TLS stream driver settings: driver, mode, authentication mode and the
+# permitted peer name on the server certificate.
+rhel9stig_rsyslog_stream_driver: 'gtls'
+rhel9stig_rsyslog_stream_driver_mode: '1'
+rhel9stig_rsyslog_stream_driver_auth_mode: 'x509/name'
+rhel9stig_rsyslog_stream_driver_permitted_peers: 'central.example.net'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-653xxx.yml - auditd configuration
+## ================================================================================================
+# Rule toggles
 rhel_09_653010: true
 rhel_09_653015: true
 rhel_09_653020: true
@@ -489,9 +1078,67 @@ rhel_09_653100: true
 rhel_09_653105: true
 rhel_09_653110: true
 rhel_09_653125: true
+rhel_09_653130: true  # audispd-plugins package (see RHEL-09-653130)
 
-### CAT2 65xxxx
+# Settings used by this file
 
+# File system holding the audit logs. Must match the real mount point (RHEL-09-653030).
+rhel9stig_audit_log_filesystem: '/var/log/audit'
+
+# auditd.conf settings, by keyword. Actions: disk_error_action and disk_full_action may be
+# SYSLOG, SINGLE or HALT.
+# action_mail_acct.
+rhel9stig_audit_conf_action_mail_acct: root
+
+# admin_space_left.
+rhel9stig_audit_conf_admin_space_left: 5%
+
+# admin_space_left_action.
+rhel9stig_audit_conf_admin_space_left_action: single
+
+# disk_error_action.
+rhel9stig_audit_conf_disk_error_action: HALT  # Can be one of "SYSLOG", "SINGLE", or "HALT"
+
+# disk_full_action.
+rhel9stig_audit_conf_disk_full_action: HALT  # Can be one of "SYSLOG", "SINGLE", or "HALT"
+
+# freq.
+rhel9stig_audit_conf_freq: '100'
+
+# local_events.
+rhel9stig_audit_conf_local_events: 'yes'
+
+# log_format.
+rhel9stig_audit_conf_log_format: ENRICHED
+
+# log_file.
+rhel9stig_audit_conf_logfile: "{{ rhel9stig_audit_log_filesystem }}/audit.log"
+
+# log_group.
+rhel9stig_audit_conf_logfile_group: root
+
+# max_log_file_action.
+rhel9stig_audit_conf_max_log_file_action: ROTATE
+
+# name_format.
+rhel9stig_audit_conf_name_format: hostname
+
+# overflow_action.
+rhel9stig_audit_conf_overflow_action: syslog
+
+# space_left.
+rhel9stig_audit_conf_space_left: 25%
+
+# space_left_action.
+rhel9stig_audit_conf_space_left_action: email
+
+# write_logs.
+rhel9stig_audit_conf_write_logs: 'yes'
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-654xxx.yml - Audit rules
+## ================================================================================================
+# Rule toggles
 rhel_09_654010: true
 rhel_09_654015: true
 rhel_09_654020: true
@@ -547,12 +1194,17 @@ rhel_09_654265: true
 rhel_09_654270: true
 rhel_09_654275: true
 
+## ================================================================================================
+## tasks/Cat2/RHEL-09-671xxx.yml - FIPS hashing for passwords
+## ================================================================================================
+# Rule toggles
 rhel_09_671015: true
-rhel_09_671020: true
 rhel_09_671025: true
-rhel_09_672050: true
 
-### Cat3
+## ================================================================================================
+## tasks/Cat3/RHEL-09-2xxxxx.yml - CAT III: system
+## ================================================================================================
+# Rule toggles
 rhel_09_211035: true
 rhel_09_212050: true
 rhel_09_212055: true
@@ -562,349 +1214,29 @@ rhel_09_231025: true
 rhel_09_231030: true
 rhel_09_231195: true
 rhel_09_252025: true
+rhel_09_252030: true
 rhel_09_291025: true
+
+## ================================================================================================
+## tasks/Cat3/RHEL-09-4xxxxx.yml - CAT III: concurrent sessions
+## ================================================================================================
+# Rule toggles
 rhel_09_412040: true
+
+# Settings used by this file
+
+# maxlogins in /etc/security/limits.conf, despite the name. 10 or less.
+rhel9stig_sshd_config_maxlogins: 10
+
+## ================================================================================================
+## tasks/Cat3/RHEL-09-6xxxxx.yml - CAT III: AIDE and audit backlog
+## ================================================================================================
+# Rule toggles
 rhel_09_651030: true
 rhel_09_651035: true
 rhel_09_653120: true
 
-### CONTROLS
+# Settings used by this file
 
-## Graphical/Gnome interface approved to be present
-rhel9stig_gui_approved: false
-
-# If gui not installed
-rhel9stig_gui: "{{ prelim_gnome_present.stat.exists | default(false) }}"
-
-## SSHD
-rhel9stig_sshd_required: true
-rhel9stig_sshd_config_file: /etc/ssh/sshd_config
-
-rhel9stig_sshd_config_banner_file: /etc/issue
-rhel9stig_sshd_config_ciphers: "{{ rhel9stig_dod_ciphers }}"
-rhel9stig_sshd_config_clientalivecountmax: 1
-rhel9stig_sshd_config_clientaliveinterval: 600  # max 600
-rhel9stig_sshd_config_gssapiauth: 'no'
-rhel9stig_sshd_config_hostauth: 'no'
-rhel9stig_sshd_config_ignoreknownhosts: 'yes'
-rhel9stig_sshd_config_ignorerhosts: 'yes'
-rhel9stig_sshd_config_include_conf: /etc/ssh/sshd_config.d/*.conf
-rhel9stig_sshd_config_kerbauth: 'no'
-rhel9stig_sshd_config_lastlog: 'yes'
-rhel9stig_sshd_config_loglevel: VERBOSE
-rhel9stig_sshd_config_macs: "{{ rhel9stig_dod_macs }}"
-rhel9stig_sshd_config_maxlogins: 10
-rhel9stig_sshd_config_pubkeyauth: 'yes'
-rhel9stig_sshd_config_permitroot: 'no'
-rhel9stig_sshd_config_privsep: sandbox
-rhel9stig_sshd_config_rekeylimit: '1G 1h'
-rhel9stig_sshd_config_strictmodes: 'yes'
-rhel9stig_sshd_config_userenv: 'no'
-rhel9stig_sshd_config_x11forward: 'no'
-rhel9stig_sshd_config_x11uselocal: 'yes'
-
-## Bootloader/Grub settings
-rhel9stig_grub_superuser: root
-rhel9stig_bootloader_password_hash: 'grub.pbkdf2.sha512.changethispassword'  # pragma: allowlist secret
-rhel9stig_set_bootloader_password: false # pragma: allowlist secret
-
-## Banner
-rhel9stig_workaround_for_disa_benchmark: true
-
-rhel9stig_logon_banner: "{{ rhel9stig_workaround_for_disa_benchmark | ternary(
-        rhel9stig_logon_banner_nice | regex_replace('(?s)(?<!\\n)\\n(?!(\n|$))', ' '),
-        rhel9stig_logon_banner_nice) }}"
-rhel9stig_logon_banner_nice: |
-    You are accessing a U.S. Government (USG) Information System (IS) that is
-    provided for USG-authorized use only.
-
-    By using this IS (which includes any device attached to this IS), you consent
-    to the following conditions:
-
-    -The USG routinely intercepts and monitors communications on this IS for
-    purposes including, but not limited to, penetration testing, COMSEC monitoring,
-    network operations and defense, personnel misconduct (PM), law enforcement
-    (LE), and counterintelligence (CI) investigations.
-
-    -At any time, the USG may inspect and seize data stored on this IS.
-
-    -Communications using, or data stored on, this IS are not private, are subject
-    to routine monitoring, interception, and search, and may be disclosed or used
-    for any USG-authorized purpose.
-
-    -This IS includes security measures (e.g., authentication and access controls)
-    to protect USG interests--not for your personal benefit or privacy.
-
-    -Notwithstanding the above, using this IS does not constitute consent to PM, LE
-    or CI investigative searching or monitoring of the content of privileged
-    communications, or work product, related to personal representation or services
-    by attorneys, psychotherapists, or clergy, and their assistants. Such
-    communications and work product are private and confidential. See User
-    Agreement for details.
-
-# Packages and services
-rhel9stig_is_ftp_server: false
-rhel9stig_is_tftp_server: false
-rhel9stig_sendmail_required: false
-# NFS - this affects controls RHEL-09-215025 and RHEL-09-215045 as gssproxy is a dependency of nfs-utils.
-# If nfs-utils is required then RHEL-09-215045 for gssproxy will be skipped and the controls will be met.
-rhel9stig_nfs_utils_required: false
-rhel9stig_ypserv_required: false
-rhel9stig_rsh_server_required: false
-rhel9stig_telnet_server_required: false
-rhel9stig_gssproxy_required: false
-rhel9stig_iprutils_required: false
-rhel9stig_tuned_required: false
-rhel9stig_quagga_required: false
-
-## 215xxx
-# 215035 - EPEL repository required
-# If not required then the package will be removed
-# if required then the repository will be disabled
-rhel9stig_epel_required: false
-
-# Add list of additional crypto subpolicies to be added to FIPS
-rhel9stig_additional_fips_crypto_subpolicies: false
-rhel9stig_additional_fips_crypto_subpolicies_list:
-# - AD-SUPPORT
-# - NO-ENFORCE-EMS
-
-## 23xxxx
-rhel9stig_home_filesystem: '/home'
-
-## 25xxxx
-# 252040 - DNS processing mode in Network Manager - Must be one of the following: default, none, systemd-resolved
-# default: NetworkManager will update /etc/resolv.conf to reflect the nameservers provided by currently active connections.
-# none: NetworkManager will not modify /etc/resolv.conf. Used when DNS is managed manually or by another service.
-# systemd-resolved: Uses systemd-resolved to manage DNS.
-rhel9stig_dns_processing_mode: 'none'
-
-## Firewalld
-# rhel9stig_custom_firewall_zone is the desired name for the firewall zone
-rhel9stig_custom_firewall:
-  zone: "drop"
-  interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
-
-# rhel9stig_white_list_services is the services that you want to allow through initially for the new firewall zone
-# http and ssh need to be enabled for the role to run.
-# This can also be a port number if no service exists
-rhel9stig_white_list_services:
-  - ssh
-
-## Interface list allowed to have promiscuous mode set
-rhel9stig_promisc_if:
-  - none
-
-# Set sysctl files
-# Sysctl file
-rhel9stig_sysctl_file_default: /etc/sysctl.d/99-sysctl.conf
-rhel9stig_sysctl_file:
-  fs: "{{ rhel9stig_sysctl_file_default }}"
-  kernel: "{{ rhel9stig_sysctl_file_default }}"
-  network: "{{ rhel9stig_sysctl_file_default }}"
-  user: "{{ rhel9stig_sysctl_file_default }}"
-
-## Chrony
-rhel9stig_time_synchronization_servers:
-  - '0.us.pool.ntp.mil'
-  - '1.us.pool.ntp.mil'
-rhel9stig_chrony_server_options: "iburst maxpoll 16"  # Max Setting is maxpoll 16
-
-## fapolicy
-# Allow adding of fapolicy rules to be updated - also needs rhel9stig_disruption_high
-rhel9stig_allow_fapolicy_updates: false
-
-# rhel9stig_fapolicy_white_list is the whitelist for fapolicyd
-rhel9stig_fapolicy_white_list:
-  - '# Allow Ansible'
-  - "allow perm=any trust=1 : dir={{ ansible_facts['env']['PWD'] }}/.ansible/"
-  - 'allow perm=any trust=1 : dir=/root/.ansible/'
-  - 'allow perm=any trust=1 : dir=/tmp/ansible/'
-
-## DNS
-# Please adjust accordingly for ipv4 or ipv6
-rhel9stig_dns_ip4_servers:
-  - 8.8.8.8
-  - 8.8.4.4
-
-# rhel9stig_dns_ip6_servers:
-#   - '2001:4860:4860::8888'
-#   - '2001:4860:4860::8844'
-
-## Optional settings Please adjust accordingly for your environment
-# rhel9stig_resolv_domains:
-#   - example.com
-# rhel9stig_resolv_search_options: example.com example1.com
-# rhel9stig_resolv_dns_options: 'timeout:2 rotate'
-
-## Mail Settings
-rhel9stig_postfix_client_conf: permit_mynetworks,reject
-
-### ACCOUNTS and AUTH ###
-## PAM and password settings
-rhel9stig_pass_max_days: 60
-rhel9stig_pass_min_days: 1
-rhel9stig_pass_minlen: '15'
-
-rhel9stig_user_inactive_days: '35'  # 35 or less is compliant
-
-# Path to set for users initialization files e.g. echo $PATH expected results
-rhel9stig_env_path: '$PATH:$HOME/.local/bin:$HOME/bin'
-
-# Authselect profile settings
-# Set to true when authselect manages PAM on the host. PAM changes are then written to the
-# custom profile below and applied with authselect apply-changes, so they survive authselect
-# regenerating /etc/pam.d. A host on any other profile is moved onto the custom profile, copied
-# from the profile in use with its features kept, only when rhel9stig_disruption_high is also true.
-# If false, or authselect is not in use on the host, the files under /etc/pam.d are edited directly
-rhel9stig_uses_authselect: false
-# Name of the custom profile created and selected under /etc/authselect/custom/
-rhel9stig_authselect_custom_profile: minimal
-# authselect refuses to select the custom profile when /etc/pam.d was edited outside authselect,
-# for example by an earlier run of this role with rhel9stig_uses_authselect false. Set to true to
-# pass --force, which replaces those files with the profile before the role reapplies its settings.
-# Any other local PAM edits are lost
-rhel9stig_authselect_force_select: false
-# Earlier name for the same switch, inverted. Setting it to false still selects the authselect path
-rhel9stig_add_faillock_without_authselect: "{{ not rhel9stig_uses_authselect }}"
-
-# Faillock settings
-rhel9stig_faillock_deny: '3'  # 3 or less but not 0
-rhel9stig_faillock_fail_interval: '900'  # 900 or less is required not '0'
-rhel9stig_faillock_unlock_time: 0  # should be set to 0 unless documented
-rhel9stig_faillock_dir: '/var/log/faillock'
-
-rhel9stig_unnecessary_accounts:
-  - ftp
-  - games
-rhel9stig_remove_unnecessary_user_files: false
-
-rhel9stig_login_defs_fail_delay: '4'
-
-rhel9stig_logind_conf_stopsessionidle: '600'
-
-rhel9stig_pam_retry: '3'  # must be set between 1-3, anything else is a failure
-rhel9stig_pam_rounds: '100000'
-
-rhel9stig_pwquality_dcredit: -1
-rhel9stig_pwquality_dictcheck: 1
-rhel9stig_pwquality_difok: 8
-rhel9stig_pwquality_lcredit: -1
-rhel9stig_pwquality_maxclassrepeat: 4
-rhel9stig_pwquality_maxrepeat: 3
-rhel9stig_pwquality_minclass: 4
-rhel9stig_pwquality_ocredit: -1
-rhel9stig_pwquality_ucredit: -1
-
-rhel9stig_sudoers_exclude_nopasswd_list:
-  - ec2-user
-  - vagrant
-
-rhel9stig_smartcard_reader: false
-
-### SSSD
-rhel9stig_sssd_configure: false
-# Consumed by RHEL-09-631015. Set these to the site's own domain and certmap rule
-# name before enabling rhel9stig_sssd_configure.
-rhel9stig_sssd:
-  domain: example.com
-  rulename: rule_name
-rhel9stig_sssd_config_certmap: |
-  [certmap/{{ rhel9stig_sssd.domain }}/{{ rhel9stig_sssd.rulename }}]
-  matchrule = .*example@mil
-  maprule = (userCertificate;binary={cert!bin})
-  domains = {{ rhel9stig_sssd.domain }}
-
-### Rsyslog
-# Set the type either rsyslogd or syslog-ng this sets the audit tools binary as referred to controls
-# RHEL-09-232035, RHEL-09-232220, RHEL-09-232225
-rhel9stig_syslog_binary: rsyslogd
-# Set the following to true if the server accepts incoming syslog data using rsyslog
-rhel9stig_rsyslog_server: false
-
-# Adjust to match remote syslog server configuration
-# There are two ways to offload
-# 1. Legacy way - using @@
-# 2. New way - using Rainer scripts
-# The new way is more secure and is the preferred method.
-
-# If using legacy offload, set this to true
-# If using Rainer scripts offload, set this to false
-rhel9stig_rsyslog_legacy_offload: false
-
-# Standard settings for remote syslog server
-# Server IP address
-rhel9stig_rsyslog_remote_server_ip: 10.10.10.10
-# Server port
-rhel9stig_rsyslog_remote_server_port: 9999
-# Server protocol
-rhel9stig_rsyslog_remote_server_protocol: '@@'
-
-# Stream driver settings for rainerscripts offload
-# Stream driver type
-rhel9stig_rsyslog_stream_driver: 'gtls'
-# Stream driver mode
-rhel9stig_rsyslog_stream_driver_mode: '1'
-# Stream driver authentication mode
-rhel9stig_rsyslog_stream_driver_auth_mode: 'x509/name'
-# Stream driver permitted peers
-rhel9stig_rsyslog_stream_driver_permitted_peers: 'central.example.net'
-
-### Aide
-# AIDE is a file integrity checking tool, similar in nature to Tripwire.
-# While it cannot prevent intrusions, it can detect unauthorized changes
-# to configuration files by alerting when the files are changed. Review
-# the AIDE quick start guide and AIDE documentation before proceeding.
-# By setting this variable to `true`, all of the settings related to AIDE will be applied!
-rhel9stig_use_aide: true
-
-# If DB file older than below will automatically rebuild DB
-# e.g. options:1w = 1 week, 1d = 1day 1h = 1 hour
-rhel9stig_aide_db_file_age: 1w
-
-# If aide already setup this forces a new DB to be created despite age
-rhel9stig_aide_db_recreate: false
-
-# New db file
-rhel9stig_aide_db_new_file: /var/lib/aide/aide.db.new.gz
-# Active db file
-rhel9stig_aide_db_file: /var/lib/aide/aide.db.gz
-
-rhel9stig_aide_cron_file: /etc/cron.daily/aide  # NOTE the path may change if not running daily
-rhel9stig_aide_cron_day: '*'
-rhel9stig_aide_cron_hour: '4'
-rhel9stig_aide_cron_minute: '30'
-rhel9stig_aide_cron_job: '/usr/sbin/aide --check | /bin/mail -s "$HOSTNAME - Daily aide integrity check run" root@sysname.mil'
-rhel9stig_aide_cron_name: 'Aide Job runs Daily at 0430'
-
-### AUDITD
-# Ensure this matches the filesystem where the audit logs are stored.
-# It will affect checks for control RHEL-09-653030
-rhel9stig_auditd_required: true
-rhel9stig_audit_log_filesystem: '/var/log/audit'
-rhel9stig_audit_conf_action_mail_acct: root
-rhel9stig_audit_conf_admin_space_left: 5%
-rhel9stig_audit_conf_admin_space_left_action: single
-rhel9stig_audit_conf_disk_error_action: HALT  # Can be one of "SYSLOG", "SINGLE", or "HALT"
-rhel9stig_audit_conf_disk_full_action: HALT  # Can be one of "SYSLOG", "SINGLE", or "HALT"
-rhel9stig_audit_conf_freq: '100'
-rhel9stig_audit_conf_local_events: 'yes'
-rhel9stig_audit_conf_log_format: ENRICHED
-rhel9stig_audit_conf_logfile: "{{ rhel9stig_audit_log_filesystem }}/audit.log"
-rhel9stig_audit_conf_logfile_group: root
-rhel9stig_audit_conf_max_log_file_action: ROTATE
-rhel9stig_audit_conf_name_format: hostname
-rhel9stig_audit_conf_overflow_action: syslog
-rhel9stig_audit_conf_space_left: 25%
-rhel9stig_audit_conf_space_left_action: email
-rhel9stig_audit_conf_write_logs: 'yes'
+# audit_backlog_limit kernel argument. 8192 or more.
 rhel9stig_audit_backlog_limit: 8192
-# Audit binaries
-rhel9stig_audit_bins:
-  - '/usr/sbin/auditctl'
-  - '/usr/sbin/aureport'
-  - '/usr/sbin/ausearch'
-  - '/usr/sbin/autrace'
-  - '/usr/sbin/auditd'
-  - '/usr/sbin/{{ rhel9stig_syslog_binary }}'  # Note you may not need this is container
-  - '/usr/sbin/augenrules'

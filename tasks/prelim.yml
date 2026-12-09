@@ -12,6 +12,7 @@
       args:
         executable: "{{ rhel9stig_shell_executable }}"
       changed_when: false
+      check_mode: false
       register: prelim_uid_min_id
 
     - name: PRELIM | Capture UID_MAX information from logins.def
@@ -21,6 +22,7 @@
       args:
         executable: "{{ rhel9stig_shell_executable }}"
       changed_when: false
+      check_mode: false
       register: prelim_uid_max_id
 
     - name: PRELIM | Set_facts for interactive uid/gid
@@ -41,12 +43,30 @@
   args:
     executable: "{{ rhel9stig_shell_executable }}"
   changed_when: false
+  check_mode: false
   register: prelim_interactive_users
+
+- name: PRELIM | Audit skipped in check mode
+  when:
+    - run_audit or audit_only
+    - ansible_check_mode
+  tags:
+    - run_audit
+    - molecule-idempotence-notest
+  block:
+    - name: PRELIM | Audit skipped in check mode | Warn
+      ansible.builtin.debug:
+        msg: "Warning!! The audit cannot run in check mode, as the audit binary and content are only downloaded in a real run. Run the audit separately without --check"
+
+    - name: PRELIM | Audit skipped in check mode | Stop host as audit_only selected
+      when: audit_only
+      ansible.builtin.meta: end_host
 
 - name: Include pre-remediation audit tasks
   when:
     - run_audit or audit_only
     - setup_audit
+    - not ansible_check_mode
   tags:
     - run_audit
     - molecule-idempotence-notest
@@ -61,6 +81,7 @@
   args:
     executable: "{{ rhel9stig_shell_executable }}"
   changed_when: false
+  check_mode: false
   register: prelim_interactive_users_home
 
 - name: PRELIM | Set crypto policies and subpolicies fact
@@ -79,6 +100,7 @@
     executable: "{{ rhel9stig_shell_executable }}"
   changed_when: false
   failed_when: prelim_empty_password_accounts.rc not in [ 0, 1 ]
+  check_mode: false
   no_log: true
   register: prelim_empty_password_accounts
 
@@ -96,10 +118,16 @@
   check_mode: false
   register: prelim_uid_zero_accounts_except_root
 
+- name: PRELIM | Read the mount table
+  tags: always
+  ansible.builtin.slurp:
+    src: /proc/mounts
+  register: prelim_proc_mounts
+
 - name: PRELIM | Create list of mount points
   tags: always
   ansible.builtin.set_fact:
-    mount_names: "{{ ansible_facts['mounts'] | map(attribute='mount') | list }}"
+    mount_names: "{{ (prelim_proc_mounts.content | b64decode).splitlines() | map('regex_replace', '^\\S+\\s+(\\S+).*$', '\\1') | list }}"
 
 - name: PRELIM | Ensure python3-libselinux is installed
   when:
@@ -168,16 +196,15 @@
 - name: "PRELIM | Discover auditd_logfile_path"
   when:
     - rhel9stig_auditd_required
-    - rhel_09_653085 or
+    - rhel_09_653030 or
+      rhel_09_653080 or
       rhel_09_653085 or
       rhel_09_653090
   tags: always
-  ansible.builtin.shell: |
-    set -o pipefail
-    grep ^log_file /etc/audit/auditd.conf | awk '{ print $NF }'
-  args:
-    executable: "{{ rhel9stig_shell_executable }}"
+  ansible.builtin.command: >-
+    awk -F'=' '/^[[:space:]]*log_file[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); p = $2 } END { print (p == "" ? "/var/log/audit/audit.log" : p) }' /etc/audit/auditd.conf
   changed_when: false
+  check_mode: false
   register: discovered_auditd_logfile
 
 - name: "PRELIM | Discover auditd rules files"

@@ -241,20 +241,63 @@
     - rsyslog
   block:
     - name: MEDIUM | RHEL-09-652055 | PATCH | RHEL 9 must be configured to forward audit records via TCP to a different system or media from the system being audited via rsyslog. | add remote log server
-      when: rhel9stig_rsyslog_legacy_offload
+      when:
+        - rhel9stig_rsyslog_remote_server_ip | length > 0
+        - rhel9stig_rsyslog_legacy_offload
+      notify: Restart_rsyslog
       ansible.builtin.lineinfile:
         path: /etc/rsyslog.conf
         regexp: '^.*\@\@'
         line: "*.* {{ rhel9stig_rsyslog_remote_server_protocol }}{{ rhel9stig_rsyslog_remote_server_ip }}:{{ rhel9stig_rsyslog_remote_server_port }}"
 
     - name: MEDIUM | RHEL-09-652055 | PATCH | RHEL 9 must be configured to forward audit records via TCP to a different system or media from the system being audited via rsyslog. | add remote log server
-      when: not rhel9stig_rsyslog_legacy_offload
+      when:
+        - rhel9stig_rsyslog_remote_server_ip | length > 0
+        - not rhel9stig_rsyslog_legacy_offload
+      notify: Restart_rsyslog
       ansible.builtin.template:
         src: etc/rsyslog.d/remote_log_server.conf.j2
         dest: /etc/rsyslog.d/remote_log_server.conf
         mode: 'u-x,go-wx'
         owner: root
         group: root
+
+    - name: MEDIUM | RHEL-09-652055 | AUDIT | RHEL 9 must be configured to forward audit records via TCP to a different system or media from the system being audited via rsyslog. | find the placeholder forwarder written by earlier releases
+      when: rhel9stig_rsyslog_remote_server_ip | length == 0
+      ansible.builtin.find:
+        paths: /etc/rsyslog.d
+        patterns: remote_log_server.conf
+        contains: '^target="10\.10\.10\.10"$'
+      register: discovered_rsyslog_placeholder_forwarder
+
+    - name: MEDIUM | RHEL-09-652055 | PATCH | RHEL 9 must be configured to forward audit records via TCP to a different system or media from the system being audited via rsyslog. | remove the placeholder forwarder written by earlier releases
+      when:
+        - rhel9stig_rsyslog_remote_server_ip | length == 0
+        - discovered_rsyslog_placeholder_forwarder.files | length > 0
+      notify: Restart_rsyslog
+      ansible.builtin.file:
+        path: /etc/rsyslog.d/remote_log_server.conf
+        state: absent
+
+    - name: MEDIUM | RHEL-09-652055 | PATCH | RHEL 9 must be configured to forward audit records via TCP to a different system or media from the system being audited via rsyslog. | remove the placeholder legacy forwarding line written by earlier releases
+      when: rhel9stig_rsyslog_remote_server_ip | length == 0
+      notify: Restart_rsyslog
+      ansible.builtin.lineinfile:
+        path: /etc/rsyslog.conf
+        regexp: '^\*\.\* @@10\.10\.10\.10:9999$'
+        state: absent
+
+    - name: MEDIUM | RHEL-09-652055 | WARN | RHEL 9 must be configured to forward audit records via TCP to a different system or media from the system being audited via rsyslog.
+      when: rhel9stig_rsyslog_remote_server_ip | length == 0
+      ansible.builtin.debug:
+        msg: "Warning!! rhel9stig_rsyslog_remote_server_ip is not set, so no remote forwarding was configured. Set it to your log server, or confirm how audit records leave this host, to meet RHEL-09-652055"
+
+    - name: MEDIUM | RHEL-09-652055 | WARN | RHEL 9 must be configured to forward audit records via TCP to a different system or media from the system being audited via rsyslog.
+      when: rhel9stig_rsyslog_remote_server_ip | length == 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-652055"
 
 - name: "MEDIUM | RHEL-09-652060 | PATCH | RHEL 9 must use cron logging."
   when: rhel_09_652060

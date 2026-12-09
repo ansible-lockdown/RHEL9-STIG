@@ -19,7 +19,7 @@
     - name: "MEDIUM | RHEL-09-671015 | AUDIT | RHEL 9 must employ FIPS 140-3-approved cryptographic hashing algorithms for all stored passwords. | Get user accounts not using FIPS 140-2 hashing"
       ansible.builtin.shell: |
         set -o pipefail
-        cat /etc/shadow | grep -v "*" | grep -v "!" | grep -v ":$6$" | cut -f1 -d:
+        cat /etc/shadow | grep -v "*" | grep -v "!" | grep -vF ':$6$' | cut -f1 -d:
       args:
         executable: "{{ rhel9stig_shell_executable }}"
       changed_when: false
@@ -31,6 +31,8 @@
       when:
         - discovered_non_fips_hashed_accounts.stdout | length > 0
         - rhel9stig_disruption_high
+        - item != 'root'
+        - item != rhel9stig_playbook_user
       ansible.builtin.command: "passwd -l {{ item }}"
       changed_when: true
       loop: "{{ discovered_non_fips_hashed_accounts.stdout_lines }}"
@@ -41,7 +43,7 @@
         - discovered_non_fips_hashed_accounts.stdout | length > 0
       ansible.builtin.debug:
         msg:
-          - "WARNING!! The following accounts do not have FIPS 140-2 hashing. Please review the accounts and correct to conform to control 010120 of the RHEL9 STIG"
+          - "WARNING!! The following accounts do not have FIPS 140-2 hashing. Please review the accounts and correct to conform to RHEL-09-671015 of the RHEL 9 STIG"
           - "{{ discovered_non_fips_hashed_accounts.stdout_lines }}"
 
 - name: "MEDIUM | RHEL-09-671025 | PATCH | RHEL 9 pam_unix.so module must be configured in the password-auth file to use a FIPS 140-3 approved cryptographic hashing algorithm for system authentication."

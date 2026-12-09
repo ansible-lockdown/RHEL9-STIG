@@ -18,12 +18,14 @@
       ansible.builtin.command: grep "password.*pam_pwquality.so" {{ rhel9stig_pam_confd_dir }}/system-auth
       changed_when: false
       failed_when: discovered_pwquality_system_auth_status.rc not in [ 0, 1 ]
+      check_mode: false
       register: discovered_pwquality_system_auth_status
 
     - name: "MEDIUM | RHEL-09-611010 | PATCH | RHEL 9 must ensure the password complexity module in the system-auth file is configured for three retries or less. | Check password-auth"
       ansible.builtin.command: grep "password.*pam_pwquality.so" {{ rhel9stig_pam_confd_dir }}/password-auth
       changed_when: false
       failed_when: discovered_pwquality_password_auth_status.rc not in [ 0, 1 ]
+      check_mode: false
       register: discovered_pwquality_password_auth_status
 
     - name: "MEDIUM | RHEL-09-611010 | PATCH | RHEL 9 must ensure the password complexity module in the system-auth file is configured for three retries or less. | Set if no pw required system-auth"
@@ -454,7 +456,7 @@
       vars:
         warn_control_id: "MEDIUM | RHEL-09-611080"
 
-    - name: "MEDIUM | RHEL-09-611080 | WARN | RHEL 9 passwords must have a 24 hours minimum password lifetime restriction in /etc/shadow. | Amend accounts"
+    - name: "MEDIUM | RHEL-09-611080 | PATCH | RHEL 9 passwords must have a 24 hours minimum password lifetime restriction in /etc/shadow. | Amend accounts"
       when:
         - discovered_24hr_passwd_restrict.stdout | length > 0
         - rhel9stig_disruption_high
@@ -913,7 +915,7 @@
     enabled: true
     state: started
 
-- name: "MEDIUM | RHEL-09-611190 | PATCH | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key."
+- name: "MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key."
   when: rhel_09_611190
   tags:
     - RHEL-09-611190

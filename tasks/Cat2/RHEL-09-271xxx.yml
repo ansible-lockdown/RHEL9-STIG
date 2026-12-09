@@ -374,9 +374,25 @@
     - SV-258028r991589_rule
     - V-258028
     - NIST800-53R4_AC-11
-  notify: Update_dconf
-  ansible.builtin.command: echo "Run dconf update"
-  changed_when: false
+  block:
+    - name: "MEDIUM | RHEL-09-271090 | AUDIT | RHEL 9 effective dconf policy must match the policy keyfiles. | Find databases older than their keyfiles"
+      ansible.builtin.shell: |
+        set -o pipefail
+        find /etc/dconf/db -maxdepth 1 -type f | while read -r db; do
+          [ -d "$db.d" ] || continue
+          keyfile_mtime=$(find "$db.d" -maxdepth 1 -type f -exec stat -c %Y {} + | sort -n | tail -1)
+          if [ -n "$keyfile_mtime" ] && [ "$(stat -c %Y "$db")" -lt "$keyfile_mtime" ]; then echo "$db"; fi
+        done
+      args:
+        executable: "{{ rhel9stig_shell_executable }}"
+      changed_when: false
+      check_mode: false
+      register: discovered_dconf_stale_dbs
+
+    - name: "MEDIUM | RHEL-09-271090 | PATCH | RHEL 9 effective dconf policy must match the policy keyfiles. | Update the dconf databases"
+      when: discovered_dconf_stale_dbs.stdout_lines | length > 0
+      ansible.builtin.command: dconf update
+      changed_when: true
 
 - name: "MEDIUM | RHEL-09-271095 | PATCH | RHEL 9 must disable the ability of a user to restart the system from the login screen."
   when:

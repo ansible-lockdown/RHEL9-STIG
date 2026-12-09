@@ -365,8 +365,8 @@
     - auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
-    regexp: ^(#|)\s*overflow_action
-    line: overflow_action = {{ rhel9stig_audit_conf_overflow_action }}
+    regexp: ^(#|)\s*action_mail_acct\s*=
+    line: action_mail_acct = {{ rhel9stig_audit_conf_action_mail_acct }}
 
 - name: "MEDIUM | RHEL-09-653075 | PATCH | RHEL 9 audit system must audit local events."
   when:
@@ -384,8 +384,8 @@
     - auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
-    regexp: ^(#|)\s*overflow_action
-    line: overflow_action = {{ rhel9stig_audit_conf_overflow_action }}
+    regexp: ^(#|)\s*local_events\s*=
+    line: local_events = {{ rhel9stig_audit_conf_local_events }}
 
 - name: "MEDIUM | RHEL-09-653080 | PATCH | RHEL 9 audit logs must be group-owned by root or by a restricted logging group to prevent unauthorized read access."
   when:
@@ -414,7 +414,7 @@
 
     - name: "MEDIUM | RHEL-09-653080 | PATCH | RHEL 9 audit logs must be group-owned by root or by a restricted logging group to prevent unauthorized read access. | Set perms"
       ansible.builtin.file:
-        path: "{{ rhel9stig_audit_log_filesystem }}"
+        path: "{{ discovered_auditd_logfile.stdout }}"
         group: "{{ rhel9stig_audit_conf_logfile_group }}"
 
 - name: "MEDIUM | RHEL-09-653085 | PATCH | RHEL 9 audit log directory must be owned by root to prevent unauthorized read access."
@@ -438,7 +438,7 @@
     - NIST800-53R4_SI-11
     - auditd
   ansible.builtin.file:
-    path: "{{ discovered_auditd_logfile.stdout }}"
+    path: "{{ discovered_auditd_logfile.stdout | dirname }}"
     owner: root
 
 - name: "MEDIUM | RHEL-09-653090 | PATCH | RHEL 9 audit logs file must have mode 0600 or less permissive to prevent unauthorized access to the audit log."
@@ -461,9 +461,20 @@
     - NIST800-53R4_AU-9
     - NIST800-53R4_SI-11
     - auditd
-  ansible.builtin.file:
-    path: "{{ discovered_auditd_logfile.stdout }}"
-    mode: 'go-rwx'
+  block:
+    - name: "MEDIUM | RHEL-09-653090 | PATCH | RHEL 9 audit logs file must have mode 0600 or less permissive to prevent unauthorized access to the audit log. | Find audit logs"
+      ansible.builtin.find:
+        paths: "{{ discovered_auditd_logfile.stdout | dirname }}"
+        file_type: file
+      register: discovered_audit_log_files
+
+    - name: "MEDIUM | RHEL-09-653090 | PATCH | RHEL 9 audit logs file must have mode 0600 or less permissive to prevent unauthorized access to the audit log. | Set mode"
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        mode: 'u-x,go-rwx'
+      loop: "{{ discovered_audit_log_files.files }}"
+      loop_control:
+        label: "{{ item.path }}"
 
 - name: "MEDIUM | RHEL-09-653095 | PATCH | RHEL 9 must periodically flush audit records to disk to prevent the loss of audit records."
   when:

@@ -1,5 +1,101 @@
 # RHEL9STIG
 
+## Based on STIG V2R9 - 2026 December - Remote syslog forwarder fix
+
+- **RHEL-09-652055 wrote a forwarder to the role's placeholder log server, and the forwarder never
+  loaded.** With the rule on, the task wrote `/etc/rsyslog.d/remote_log_server.conf` targeting the
+  default `10.10.10.10` port 9999 with peer `central.example.net`, whether or not a log server was
+  configured. The RainerScript template also passed the legacy `@@` prefix as omfwd's `protocol`
+  and spelled the queue size `que.size`; rsyslog rejects both (`invalid protocol "@@"`, `parameter
+  'que.size' not known`) and drops the action. `rhel9stig_rsyslog_remote_server_ip` now defaults
+  to empty: the task then writes nothing and raises a warning, and it removes the placeholder
+  forwarder (a `remote_log_server.conf` targeting `10.10.10.10`, and the legacy
+  `*.* @@10.10.10.10:9999` line) that earlier releases wrote. A file pointing anywhere else is left
+  alone. When the address is set, the template uses `protocol="tcp"` and `queue.size`, and both
+  forms now restart rsyslog. On Rocky 9 the old task wrote the placeholder and `rsyslogd -N1`
+  reported both errors; the new task removed it from a host hardened by the old release, wrote a
+  forwarder that `rsyslogd -N1` accepts when a server is set, and a second run changed nothing
+
+- **Check mode stopped at RHEL-09-653085, and five audit log controls changed the wrong thing.**
+  The prelim task that reads `log_file` from `auditd.conf` did not run in check mode, so
+  RHEL-09-653085 was handed an empty path and failed with `file () is absent, cannot continue`; it
+  now runs in check mode, reads `log_file` with any spacing around `=` (falling back to the auditd
+  default `/var/log/audit/audit.log`), and also runs for RHEL-09-653030 and RHEL-09-653080, which
+  use the path. RHEL-09-653070 and RHEL-09-653075 rewrote `overflow_action` (copied from
+  RHEL-09-653065) instead of setting `action_mail_acct` and `local_events`; they now set those from
+  `rhel9stig_audit_conf_action_mail_acct` and `rhel9stig_audit_conf_local_events`, which no task
+  read before. RHEL-09-653080 set the log group on the log directory, not the log; RHEL-09-653085
+  set the owner on the log, not its directory; RHEL-09-653090 set the mode of `audit.log` only,
+  leaving rotated logs and the user execute bit alone. Each now targets what its check text names,
+  and 653090 sets every file in the log directory to 0600 or less. On Rocky 9 with the five rules
+  planted out of compliance, the old tasks left all five failing the audit; the new ones fixed all
+  five, check mode wrote nothing, and a second run changed none of them
+
+- **The GPG check controls missed indented and spaced lines and skipped repositories with no
+  `gpgcheck` (public issue 209).** RHEL-09-214015 and RHEL-09-214020 matched `gpgcheck` and
+  `localpkg_gpgcheck` only at the start of a line, so an indented `gpgcheck=0` was left in place
+  beside the line the task wrote, and an enabled line written with spaces was rewritten.
+  RHEL-09-214025 searched only repository files that already contained the word `gpgcheck`, and its
+  pattern missed indented lines, so a repository section with no `gpgcheck` line, or an indented
+  `gpgcheck = 0`, stayed unverified. Each control now sets every active line that is not `1` to `1`
+  at any indentation, adds the key where it is missing (to `[main]`, or to each repository section),
+  and leaves enabled lines as they are. On Rocky 9 with those lines planted, the old tasks left
+  RHEL-09-214015 and RHEL-09-214025 failing the audit; the new ones fixed all three, check mode
+  wrote nothing, and a second run changed none of them
+
+- **RHEL-09-432015 wrote `timestamp_timeout` into every sudoers file, which the check text calls a
+  finding.** The task added `Defaults timestamp_timeout=0` to `/etc/sudoers` and to each file in
+  `/etc/sudoers.d`, but the check fails when the setting is returned from more than one file; it
+  also added the line again on every run to files another agent regenerates, such as a cloud guest
+  agent's sudoers file. It now sets `Defaults timestamp_timeout=0` in `/etc/sudoers` only, removes
+  `timestamp_timeout` from the files in `/etc/sudoers.d` and from combined `Defaults` lines, and
+  checks each edited file with `visudo -cf` before writing it. On Rocky 9 the old task left the
+  setting in three files, failing the audit, and wrote it back after the guest agent file was
+  regenerated; the new one left it only in `/etc/sudoers`, passed the audit, kept `env_reset` on a
+  combined line, check mode wrote nothing, and a second run and a regenerated agent file changed
+  nothing
+
+- **RHEL-09-271090 never updated the dconf databases.** The task ran `echo` with `changed_when:
+  false` and relied on notifying the `Update_dconf` handler, which a task that never reports a
+  change cannot do. It now finds each database under `/etc/dconf/db` that is older than its
+  keyfiles, as the check text does, and runs `dconf update` only then. On Rocky 9 with a keyfile
+  newer than its database the old task left the database stale; the new one updated it, and a second
+  run changed nothing
+
+- **Task labels now match what each task does (public issue 210).** 22 tasks or blocks labeled
+  PATCH, and eleven tasks inside them, only audited or warned, for example RHEL-09-231200,
+  RHEL-09-231010 to RHEL-09-231035, RHEL-09-232195 to RHEL-09-232255, and RHEL-09-255064 to
+  RHEL-09-255075. They are now labeled AUDIT, or WARN where they only warn, as are the two warning
+  tasks inside RHEL-09-251040. Four tasks labeled WARN changed the host (RHEL-09-215035 disabling
+  EPEL, RHEL-09-611080 setting the minimum password age, and the two RHEL-09-672020 crypto policy
+  repairs) and are now labeled PATCH. Only the label in each task name changed
+
+- **RHEL-09-214035 wrote `clean_requirements_on_remove=1`, which this release's check text calls a
+  finding.** The check text accepts only `True`, and RHEL 9 ships
+  `clean_requirements_on_remove=True`, which the task replaced with `=1`. The task now writes
+  `clean_requirements_on_remove=True`. On Rocky 9 the old task changed the stock line to `=1` and
+  failed the audit; the new one left it as shipped and passed, and a second run changed nothing
+
+- **`defaults/main/main.yml` is laid out by task file, and every setting is described.** After the
+  role-wide sections (metadata, scope and risk, host environment, run behavior, audit), there is one
+  section per task file in the order `tasks/main.yml` runs them. Each lists its rule toggles in task
+  order, then the settings that file reads, each with what it sets and the STIG limit where there is
+  one. Nine toggles that sat under the wrong CAT heading, such as RHEL-09-215105 and RHEL-09-255064,
+  now sit with their CAT I tasks. No variable is renamed, and apart from the two fixes below no
+  value changes; a parsed comparison of the old and new files confirms it, and the audit bridge
+  renders the same output from both
+
+- **The audit bridge rendered the firewall interface one character per line, and a few defaults were
+  dead or empty.** `lockdown_audit.yml.j2` looped over `rhel9stig_custom_firewall.interface`, which
+  is a single interface name, so `en0` became the list `e`, `n`, `0`; it now accepts a name or a
+  list. The same template printed the value of RHEL-09-211010 into a comment.
+  `change_requires_reboot` is removed from defaults; its default is in `vars/main.yml`, so the copy
+  was never read, and `rhel9stig_additional_fips_crypto_subpolicies_list` defaults to an empty list
+  instead of null, which `tasks/prelim.yml` could not join when the subpolicies were enabled.
+  Comments in `defaults/main/audit.yml` and the molecule scenarios that named variables or files
+  that no longer exist are corrected, and the QuickStart no longer says only `--extra-vars` can
+  override the audit branch
+
 ## Based on STIG V2R9 - 2026 October - Community updates
 
 - **the molecule workflow now gates on idempotence.** It previously ran
@@ -200,6 +296,65 @@
   refers to the audit binary. Deliberately unchanged: the `goss_template` tag, which is published
   and would break `--tags goss_template` for anyone using it, and `goss.yml`, which is a real
   filename
+
+- **Check mode failed, and RHEL-09-411015 could fail or silently do nothing.** The
+  `Restart_sssd` handler had no package guard, so a `--check` preview on a host without sssd failed
+  once the faillock tasks notified it; it now runs only when `sssd` is in `ansible_facts.packages`.
+  RHEL-09-411015 tested `ansible_user not in item`, which errors when the inventory does not set
+  `ansible_user` and, being a substring test, also skipped any account whose name contains it. It
+  now compares each account to `rhel9stig_playbook_user` exactly, and its AUDIT read carries
+  `check_mode: false` so a preview reaches the PATCH. Its `passwd -x` call took `failed_when` from
+  the AUDIT register rather than its own result, so a failed `passwd` reported changed and left the
+  account untouched; it now fails on its own exit code. RHEL-09-212010 sets `diff: false`, as
+  `--diff` would print the GRUB2 password hash. The audit is skipped with a warning under
+  `--check`, since the binary and content are only downloaded in a real run and the pre-audit
+  assert failed before any remediation
+- **RHEL-09-231010, RHEL-09-231015 and RHEL-09-231035 warned when the file system was separate,
+  not when it was missing (ansible-lockdown/RHEL9-STIG#205).** Each warning ran only when `/home` (or
+  `rhel9stig_home_filesystem`), `/tmp` or `/var/tmp` was in the mount list, so a compliant host got
+  the warning and a host without the mount did not. The condition is now `not in`, checked against the mount
+  points in `/proc/mounts`. The Ansible mount facts leave out tmpfs, so a `/tmp` on tmpfs would
+  otherwise still warn; `mount_names`, which nothing read, now holds that list. With `/home` on a
+  volume, `/tmp` on tmpfs and `/var/tmp` not mounted, the warnings went from 231010 (wrong) to
+  231035 only. Thank you @mbc3
+- **RHEL-09-631015 broke sssd when `rhel9stig_sssd_configure` was true (ansible-lockdown/RHEL9-STIG#206).** The
+  certificate mapping block was written with `<!-- BEGIN ... -->` markers, which sssd.conf does not
+  accept as comments, so sssd failed to start ("Equal sign is missing"). The markers are now
+  `# BEGIN` and `# END`, and the task first removes a block written with the old markers, so a host
+  that already has one is repaired rather than given a second block. On such a host sssd started
+  again and `sssctl config-check` reported no issues; a second run changed nothing. Thank you @mbc3
+- **The audit binary is now syver v0.16.0 instead of v0.13.0.** `audit_bin_version` pins the
+  v0.16.0 release and its published checksums. `audit_bin_verify_signature` (default false)
+  verifies the release `SHA256SUMS` signature with gpg from the base OS against
+  `audit_bin_signing_key_fingerprint`, and checks that the signed file lists the pinned checksum
+  before the download. `audit_bin_url` is now built from the new `audit_bin_release_url`, which
+  the signature check also reads
+- **Check mode reported changes for RHEL-09-411070 and RHEL-09-611010 that a real run would not
+  make.** Read-only lookups that check mode skipped left their results empty. With `UID_MIN` and
+  `UID_MAX` unread, 411070 looped over system accounts such as `sync`, `shutdown` and `halt` and
+  reported it would change their home directory, `/sbin`. 611010's
+  greps for `pam_pwquality.so` returned nothing, so it took the path for a file with no
+  `pam_pwquality` line. The `UID_MIN`/`UID_MAX` reads, the interactive user and home lookups, the
+  empty-password lookup and the two 611010 greps now run in check mode too. Real runs are
+  unchanged
+- **RHEL-09-232260 failed on any host with an unlabeled device file.** The scan printed each match
+  with `-printf "%p %Z"`, which has no newline, so every match and its SELinux context ran together
+  as one loop item and `restorecon` was handed the context as a path. It now prints one path per
+  line
+- **RHEL-09-671015 never found an account to lock.** Its scan was `grep -v ":$6$"` in double quotes,
+  so the shell expanded `$6` and the pattern removed every line; with `rhel9stig_disruption_high`
+  on, no account was locked and the play reported `ok`. It now uses `grep -vF ':$6$'`, which keeps
+  only accounts whose hash is not SHA-512, and the lock skips `root` and
+  `rhel9stig_playbook_user`, as RHEL-09-411015 already does. The warning names RHEL-09-671015
+  instead of control 010120
+- **RHEL-09-251020 stopped the play on a host with no default IPv4 route, and RHEL-09-215105 warned
+  on every host in check mode.** The default for `rhel9stig_custom_firewall.interface`
+  read the interface of the default route, which such a host does not have. It is now empty there, no
+  interface is moved into the zone, and the role warns and counts it. The interface can now also be a
+  list; a list was previously passed to `firewalld` as a single item. RHEL-09-215105 read the current
+  policy with `command`, which check mode skips, so with `rhel9stig_disruption_high` false a `--check`
+  run warned that the policy was not FIPS on every host, including one already set to FIPS, and named
+  no current policy. The read now runs in check mode too
 
 ## Based on STIG V2R9 - 2026 August - Contributing guide and README refresh
 

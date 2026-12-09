@@ -29,6 +29,7 @@
     - name: "MEDIUM | RHEL-09-411015 | AUDIT | RHEL 9 user account passwords must have a 60-day maximum password lifetime restriction."
       ansible.builtin.command: "awk -F: '$1 !~ /^root$/ && $2 !~ /^[!*]/ && $5 > {{ rhel9stig_pass_max_days }} {print $1}' /etc/shadow"
       changed_when: false
+      check_mode: false
       failed_when: discovered_users_passwd_max.rc not in [ 0, 1 ]
       no_log: true
       register: discovered_users_passwd_max
@@ -38,15 +39,14 @@
         - rhel9stig_disruption_high
         - discovered_users_passwd_max is defined
         - discovered_users_passwd_max.stdout | length > 0
-        - "ansible_user not in item"
+        - item != rhel9stig_playbook_user
       ansible.builtin.command: "passwd -x {{ rhel9stig_pass_max_days }} {{ item }}"
       changed_when: true
-      failed_when: discovered_users_passwd_max.rc not in [ 0, 1 ]
       loop: "{{ discovered_users_passwd_max.stdout_lines }}"
 
     - name: "MEDIUM | RHEL-09-411015 | WARN | RHEL 9 user account passwords must have a 60-day maximum password lifetime restriction."
       when:
-        - not rhel9stig_disruption_high or (ansible_user in prelim_interactive_users.stdout_lines)
+        - not rhel9stig_disruption_high or (rhel9stig_playbook_user in prelim_interactive_users.stdout_lines)
         - discovered_users_passwd_max is defined
         - discovered_users_passwd_max.stdout | length > 0
       ansible.builtin.debug:
@@ -77,7 +77,7 @@
     regexp: (?i)^(|#)\s*CREATE_HOME (no|yes)
     line: "CREATE_HOME yes"
 
-- name: "MEDIUM | RHEL-09-411025 | PATCH | RHEL 9 must set the umask value to 077 for all local interactive user accounts."
+- name: "MEDIUM | RHEL-09-411025 | AUDIT | RHEL 9 must set the umask value to 077 for all local interactive user accounts."
   when: rhel_09_411025
   tags:
     - RHEL-09-411025
@@ -114,7 +114,7 @@
       vars:
         warn_control_id: "MEDIUM | RHEL-09-411025"
 
-- name: "MEDIUM | RHEL-09-411030 | PATCH | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
+- name: "MEDIUM | RHEL-09-411030 | AUDIT | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
   when: rhel_09_411030
   tags:
     - RHEL-09-411030
@@ -129,7 +129,7 @@
     - V-258045
     - NIST800-53R4_CM-6
   block:
-    - name: "MEDIUM | RHEL-09-411030 | PATCH | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
+    - name: "MEDIUM | RHEL-09-411030 | AUDIT | RHEL 9 duplicate User IDs (UIDs) must not exist for interactive users."
       ansible.builtin.shell: |
         set -o pipefail
         cat /etc/passwd | awk -F: '{ print $3}' | sort -n | uniq -d
@@ -556,7 +556,7 @@
         line: "dir = {{ rhel9stig_faillock_dir }}"
       notify: Change_requires_reboot
 
-- name: "MEDIUM | RHEL-09-411110 | PATCH | RHEL 9 groups must have unique Group ID (GID)."
+- name: "MEDIUM | RHEL-09-411110 | AUDIT | RHEL 9 groups must have unique Group ID (GID)."
   when: rhel_09_411110
   tags:
     - RHEL-09-411110

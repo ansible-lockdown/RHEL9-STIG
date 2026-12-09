@@ -117,10 +117,24 @@
     - NIST800-53R4_CM-5
     - dnf
     - packages
-  ansible.builtin.lineinfile:
-    path: /etc/dnf/dnf.conf
-    regexp: ^gpgcheck
-    line: gpgcheck=1
+  block:
+    - name: HIGH | RHEL-09-214015 | AUDIT | RHEL 9 must check the GPG signature of software packages originating from external software repositories before installation. | Read dnf.conf
+      ansible.builtin.slurp:
+        src: /etc/dnf/dnf.conf
+      register: discovered_dnf_conf_gpgcheck
+
+    - name: HIGH | RHEL-09-214015 | PATCH | RHEL 9 must check the GPG signature of software packages originating from external software repositories before installation. | Enable every disabled gpgcheck line
+      ansible.builtin.replace:
+        path: /etc/dnf/dnf.conf
+        regexp: '^[ \t]*gpgcheck[ \t]*=(?![ \t]*1[ \t]*$).*$'
+        replace: gpgcheck=1
+
+    - name: HIGH | RHEL-09-214015 | PATCH | RHEL 9 must check the GPG signature of software packages originating from external software repositories before installation. | Add gpgcheck=1 to [main] when it is not set
+      when: discovered_dnf_conf_gpgcheck.content | b64decode is not search('(?m)^[ \t]*gpgcheck[ \t]*=')
+      ansible.builtin.lineinfile:
+        path: /etc/dnf/dnf.conf
+        line: gpgcheck=1
+        insertafter: '^\[main\]'
 
 - name: HIGH | RHEL-09-214020 | PATCH | RHEL 9 must check the GPG signature of locally installed software packages before installation.
   when: rhel_09_214020
@@ -134,10 +148,24 @@
     - NIST800-53R4_CM-5
     - dnf
     - packages
-  ansible.builtin.lineinfile:
-    path: /etc/dnf/dnf.conf
-    regexp: ^localpkg_gpgcheck
-    line: localpkg_gpgcheck=1
+  block:
+    - name: HIGH | RHEL-09-214020 | AUDIT | RHEL 9 must check the GPG signature of locally installed software packages before installation. | Read dnf.conf
+      ansible.builtin.slurp:
+        src: /etc/dnf/dnf.conf
+      register: discovered_dnf_conf_localpkg_gpgcheck
+
+    - name: HIGH | RHEL-09-214020 | PATCH | RHEL 9 must check the GPG signature of locally installed software packages before installation. | Enable every disabled localpkg_gpgcheck line
+      ansible.builtin.replace:
+        path: /etc/dnf/dnf.conf
+        regexp: '^[ \t]*localpkg_gpgcheck[ \t]*=(?![ \t]*1[ \t]*$).*$'
+        replace: localpkg_gpgcheck=1
+
+    - name: HIGH | RHEL-09-214020 | PATCH | RHEL 9 must check the GPG signature of locally installed software packages before installation. | Add localpkg_gpgcheck=1 to [main] when it is not set
+      when: discovered_dnf_conf_localpkg_gpgcheck.content | b64decode is not search('(?m)^[ \t]*localpkg_gpgcheck[ \t]*=')
+      ansible.builtin.lineinfile:
+        path: /etc/dnf/dnf.conf
+        line: localpkg_gpgcheck=1
+        insertafter: '^\[main\]'
 
 - name: HIGH | RHEL-09-214025 | PATCH | RHEL 9 must have GPG signature verification enabled for all software repositories.
   when: rhel_09_214025
@@ -152,20 +180,30 @@
     - dnf
     - packages
   block:
-    - name: HIGH | RHEL-09-214025 | PATCH | RHEL 9 must have GPG signature verification enabled for all software repositories. | find repo files
+    - name: HIGH | RHEL-09-214025 | AUDIT | RHEL 9 must have GPG signature verification enabled for all software repositories. | Find every repository file
       ansible.builtin.find:
-        path: /etc/yum.repos.d
-        patterns: "*.repo"
-        contains: gpgcheck
+        paths: /etc/yum.repos.d
+        patterns: '*.repo'
         file_type: file
       register: discovered_repo_list
 
-    - name: HIGH | RHEL-09-214025 | PATCH | RHEL 9 must have GPG signature verification enabled for all software repositories. | Set gpgcheck
+    - name: HIGH | RHEL-09-214025 | PATCH | RHEL 9 must have GPG signature verification enabled for all software repositories. | Enable every disabled gpgcheck line
       ansible.builtin.replace:
         path: "{{ item.path }}"
-        regexp: ^gpgcheck\s*=.*$
+        regexp: '^[ \t]*gpgcheck[ \t]*=(?![ \t]*1[ \t]*$).*$'
         replace: gpgcheck=1
       loop: "{{ discovered_repo_list.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: HIGH | RHEL-09-214025 | PATCH | RHEL 9 must have GPG signature verification enabled for all software repositories. | Add gpgcheck=1 to repositories that do not set it
+      ansible.builtin.replace:
+        path: "{{ item.path }}"
+        regexp: '^(\[[^\]\n]+\][ \t]*\n)(?!(?:(?![ \t]*\[).*\n)*?[ \t]*gpgcheck[ \t]*=)'
+        replace: '\1gpgcheck=1\n'
+      loop: "{{ discovered_repo_list.files }}"
+      loop_control:
+        label: "{{ item.path }}"
 
 - name: HIGH | RHEL-09-215015 | PATCH | RHEL 9 must not have a File Transfer Protocol (FTP) server package installed.
   when:
@@ -272,6 +310,7 @@
     - name: "HIGH | RHEL-09-215105 | AUDIT | RHEL 9 must implement a FIPS 140-3-compliant systemwide cryptographic policy. | Get crypto state"
       ansible.builtin.command: update-crypto-policies --show
       changed_when: false
+      check_mode: false
       failed_when: discovered_crypto_policies_check.rc not in [0 , 1]
       register: discovered_crypto_policies_check
 
@@ -464,7 +503,7 @@
     line: UsePAM yes
     validate: sshd -t -f %s
 
-- name: "HIGH | RHEL-09-255064 | PATCH | The RHEL 9 SSH client must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections."
+- name: "HIGH | RHEL-09-255064 | AUDIT | The RHEL 9 SSH client must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections."
   when:
     - rhel_09_255064
     - rhel9stig_sshd_required
@@ -482,7 +521,7 @@
       changed_when: false
       register: discovered_openssh_ciphers
 
-    - name: "HIGH | RHEL-09-255064 | PATCH | The RHEL 9 SSH client must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections. | Correct if wrong"
+    - name: "HIGH | RHEL-09-255064 | WARN | The RHEL 9 SSH client must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections. | Correct if wrong"
       when:
         - rhel9stig_disruption_high
         - "(rhel9stig_dod_ciphers | join (',')) not in discovered_openssh_ciphers.stdout"
@@ -506,7 +545,7 @@
       vars:
         warn_control_id: "HIGH | RHEL-09-255064"
 
-- name: "HIGH | RHEL-09-255065 | PATCH | The RHEL 9 SSH server must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections."
+- name: "HIGH | RHEL-09-255065 | AUDIT | The RHEL 9 SSH server must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections."
   when:
     - rhel_09_255065
     - rhel9stig_sshd_required
@@ -524,7 +563,7 @@
       changed_when: false
       register: discovered_openssh_server_ciphers
 
-    - name: "HIGH | RHEL-09-255065 | PATCH | The RHEL 9 SSH server must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections. | Correct if wrong"
+    - name: "HIGH | RHEL-09-255065 | WARN | The RHEL 9 SSH server must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections. | Correct if wrong"
       when:
         - rhel9stig_disruption_high
         - "(rhel9stig_dod_ciphers | join (',')) not in discovered_openssh_server_ciphers.stdout"
@@ -548,7 +587,7 @@
       vars:
         warn_control_id: "HIGH | RHEL-09-255065"
 
-- name: "HIGH | RHEL-09-255070 | PATCH | The RHEL 9 SSH client must be configured to use only DOD-approved Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections."
+- name: "HIGH | RHEL-09-255070 | AUDIT | The RHEL 9 SSH client must be configured to use only DOD-approved Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections."
   when:
     - rhel_09_255070
     - rhel9stig_sshd_required
@@ -566,7 +605,7 @@
       changed_when: false
       register: discovered_openssh_macs
 
-    - name: "HIGH | RHEL-09-255070 | PATCH | The RHEL 9 SSH client must be configured to use only DOD-approved Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections. | Correct if wrong"
+    - name: "HIGH | RHEL-09-255070 | WARN | The RHEL 9 SSH client must be configured to use only DOD-approved Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections. | Correct if wrong"
       when:
         - rhel9stig_disruption_high
         - "(rhel9stig_dod_macs | join (',')) not in discovered_openssh_macs.stdout"
@@ -590,7 +629,7 @@
       vars:
         warn_control_id: "HIGH | RHEL-09-255070"
 
-- name: "HIGH | RHEL-09-255075 | PATCH | The RHEL 9 SSH server must be configured to use only Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections."
+- name: "HIGH | RHEL-09-255075 | AUDIT | The RHEL 9 SSH server must be configured to use only Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections."
   when:
     - rhel_09_255075
     - rhel9stig_sshd_required
@@ -608,7 +647,7 @@
       changed_when: false
       register: discovered_openssh_server_macs
 
-    - name: "HIGH | RHEL-09-255075 | PATCH | The RHEL 9 SSH server must be configured to use only Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections. | Correct if wrong"
+    - name: "HIGH | RHEL-09-255075 | WARN | The RHEL 9 SSH server must be configured to use only Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections. | Correct if wrong"
       when:
         - rhel9stig_disruption_high
         - "(rhel9stig_dod_macs | join (',')) not in discovered_openssh_server_macs.stdout"
