@@ -26,11 +26,35 @@
     - SV-258084r1050789_rule
     - V-258084
     - NIST800-53R4_IA-11
-  ansible.builtin.lineinfile:
-    path: "{{ item }}"
-    regexp: ^Defaults timestamp_timeout\s*=\s*(-|)\d
-    line: Defaults timestamp_timeout=0
-  loop: "{{ prelim_sudoers_files.stdout_lines }}"
+  block:
+    - name: "MEDIUM | RHEL-09-432015 | PATCH | RHEL 9 must require reauthentication when using the sudo command. | Remove timestamp_timeout from combined Defaults lines"
+      ansible.builtin.replace:
+        path: "{{ item.0 }}"
+        regexp: "{{ item.1 }}"
+        replace: '\1'
+        validate: /usr/sbin/visudo -cf %s
+      loop: "{{ prelim_sudoers_files.stdout_lines | product(rhel9stig_432015_combined_patterns) | list }}"
+      vars:
+        rhel9stig_432015_combined_patterns:
+          - '^([ \t]*Defaults[ \t]+[^\n]*?)[ \t]*,[ \t]*timestamp_timeout[ \t]*=[ \t]*-?\d+'
+          - '^([ \t]*Defaults[ \t]+)timestamp_timeout[ \t]*=[ \t]*-?\d+[ \t]*,[ \t]*'
+      loop_control:
+        label: "{{ item.0 }}"
+
+    - name: "MEDIUM | RHEL-09-432015 | PATCH | RHEL 9 must require reauthentication when using the sudo command. | Set timestamp_timeout=0 in /etc/sudoers"
+      ansible.builtin.lineinfile:
+        path: /etc/sudoers
+        regexp: '^[ \t]*Defaults[ \t]+timestamp_timeout[ \t]*='
+        line: Defaults timestamp_timeout=0
+        validate: /usr/sbin/visudo -cf %s
+
+    - name: "MEDIUM | RHEL-09-432015 | PATCH | RHEL 9 must require reauthentication when using the sudo command. | Remove timestamp_timeout from the other sudoers files"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^[ \t]*#?[ \t]*Defaults[ \t]+timestamp_timeout[ \t]*=.*\n?'
+        replace: ''
+        validate: /usr/sbin/visudo -cf %s
+      loop: "{{ prelim_sudoers_files.stdout_lines | reject('equalto', '/etc/sudoers') | list }}"
 
 - name: "MEDIUM | RHEL-09-432020 | PATCH | RHEL 9 must use the invoking user's password for privilege escalation when using sudo."
   when:

@@ -145,7 +145,7 @@
   ansible.builtin.lineinfile:
     path: /etc/dnf/dnf.conf
     regexp: ^(#|)\s*clean_requirements_on_remove.*
-    line: clean_requirements_on_remove=1
+    line: clean_requirements_on_remove=True
 
 - name: "LOW | RHEL-09-231020 | AUDIT | RHEL 9 must use a separate file system for /var."
   when: rhel_09_231020
