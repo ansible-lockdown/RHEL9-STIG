@@ -1,7 +1,43 @@
 ---
 
+- name: "MEDIUM | RHEL-09-254010 | WARN | IPv6 is enabled but the IPv6 controls are off"
+  when:
+    - not rhel9stig_system_uses_ipv6
+    - rhel_09_254010 or rhel_09_254015 or rhel_09_254020 or rhel_09_254025 or rhel_09_254030 or rhel_09_254035 or rhel_09_254040
+  tags:
+    - RHEL-09-254010
+    - RHEL-09-254015
+    - RHEL-09-254020
+    - RHEL-09-254025
+    - RHEL-09-254030
+    - RHEL-09-254035
+    - RHEL-09-254040
+    - CAT2
+  block:
+    - name: "MEDIUM | RHEL-09-254010 | AUDIT | IPv6 is enabled but the IPv6 controls are off | Read net.ipv6.conf.all.disable_ipv6"
+      ansible.builtin.command: sysctl -n net.ipv6.conf.all.disable_ipv6
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      register: discovered_ipv6_disabled
+
+    - name: "MEDIUM | RHEL-09-254010 | WARN | IPv6 is enabled but the IPv6 controls are off"
+      when: discovered_ipv6_disabled.stdout | trim == '0'
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-254010"
+      block:
+        - name: "MEDIUM | RHEL-09-254010 | WARN | IPv6 is enabled but the IPv6 controls are off | Warning"
+          ansible.builtin.debug:
+            msg: "Warning!! IPv6 is enabled on this host, but rhel9stig_system_uses_ipv6 is false, so RHEL-09-254010 to RHEL-09-254040 were not applied. Set rhel9stig_system_uses_ipv6: true to apply them, or disable IPv6."
+
+        - name: "MEDIUM | RHEL-09-254010 | WARN | IPv6 is enabled but the IPv6 controls are off | Warning count"
+          ansible.builtin.import_tasks:
+            file: warning_facts.yml
+
 - name: "MEDIUM | RHEL-09-254010 | PATCH | RHEL 9 must not accept router advertisements on all IPv6 interfaces."
-  when: rhel_09_254010
+  when:
+    - rhel_09_254010
+    - rhel9stig_system_uses_ipv6
   tags:
     - RHEL-09-254010
     - CAT2
@@ -19,7 +55,9 @@
   notify: Reload_sysctl
 
 - name: "MEDIUM | RHEL-09-254015 | PATCH | RHEL 9 must ignore IPv6 Internet Control Message Protocol (ICMP) redirect messages."
-  when: rhel_09_254015
+  when:
+    - rhel_09_254015
+    - rhel9stig_system_uses_ipv6
   tags:
     - RHEL-09-254015
     - CAT2
@@ -37,7 +75,9 @@
   notify: Reload_sysctl
 
 - name: "MEDIUM | RHEL-09-254020 | PATCH | RHEL 9 must not forward IPv6 source-routed packets."
-  when: rhel_09_254020
+  when:
+    - rhel_09_254020
+    - rhel9stig_system_uses_ipv6
   tags:
     - RHEL-09-254020
     - CAT2
@@ -58,6 +98,7 @@
   when:
     - rhel_09_254025
     - not rhel9stig_system_is_router
+    - rhel9stig_system_uses_ipv6
   tags:
     - RHEL-09-254025
     - CAT2
@@ -75,7 +116,9 @@
   notify: Reload_sysctl
 
 - name: "MEDIUM | RHEL-09-254030 | PATCH | RHEL 9 must not accept router advertisements on all IPv6 interfaces by default."
-  when: rhel_09_254030
+  when:
+    - rhel_09_254030
+    - rhel9stig_system_uses_ipv6
   tags:
     - RHEL-09-254030
     - CAT2
@@ -93,7 +136,9 @@
   notify: Reload_sysctl
 
 - name: "MEDIUM | RHEL-09-254035 | PATCH | RHEL 9 must prevent IPv6 Internet Control Message Protocol (ICMP) redirect messages from being accepted."
-  when: rhel_09_254035
+  when:
+    - rhel_09_254035
+    - rhel9stig_system_uses_ipv6
   tags:
     - RHEL-09-254035
     - CAT2
@@ -111,7 +156,9 @@
   notify: Reload_sysctl
 
 - name: "MEDIUM | RHEL-09-254040 | PATCH | RHEL 9 must not forward IPv6 source-routed packets by default."
-  when: rhel_09_254040
+  when:
+    - rhel_09_254040
+    - rhel9stig_system_uses_ipv6
   tags:
     - RHEL-09-254040
     - CAT2

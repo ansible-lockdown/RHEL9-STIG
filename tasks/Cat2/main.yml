@@ -24,9 +24,17 @@
   ansible.builtin.import_tasks:
     file: RHEL-09-231xxx.yml
 
-- name: Run Cat 2 STIG 232xxx file/dir permission tasks
+- name: Run Cat 2 STIG 232010-232095 file/dir permission tasks
   ansible.builtin.import_tasks:
-    file: RHEL-09-232xxx.yml
+    file: RHEL-09-2320xx.yml
+
+- name: Run Cat 2 STIG 232100-232195 file/dir permission tasks
+  ansible.builtin.import_tasks:
+    file: RHEL-09-2321xx.yml
+
+- name: Run Cat 2 STIG 232200-232270 file/dir permission and ownership tasks
+  ansible.builtin.import_tasks:
+    file: RHEL-09-2322xx.yml
 
 - name: Run Cat 2 STIG 251xxx firewall tasks
   ansible.builtin.import_tasks:
@@ -82,9 +90,13 @@
   ansible.builtin.import_tasks:
     file: RHEL-09-433xxx.yml
 
-- name: Run Cat 2 STIG 611xxx Authentication tasks
+- name: Run Cat 2 STIG 611010-611090 Authentication tasks
   ansible.builtin.import_tasks:
-    file: RHEL-09-611xxx.yml
+    file: RHEL-09-6110xx.yml
+
+- name: Run Cat 2 STIG 611100-611200 Authentication tasks
+  ansible.builtin.import_tasks:
+    file: RHEL-09-6111xx.yml
 
 - name: Run Cat 2 STIG 631xxx Authorization tasks
   ansible.builtin.import_tasks:

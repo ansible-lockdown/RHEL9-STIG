@@ -138,7 +138,7 @@
     - name: "HIGH | RHEL-09-672020 | PATCH | RHEL 9 cryptographic policy must not be overridden. | Re-Install Crypto-policies package"
       when:
         - discovered_crypto_policies_fips is defined
-        - "'PASS' not in discovered_crypto_policies_fips.stdout"
+        - discovered_crypto_policies_fips.rc != 0 or 'does NOT match' in discovered_crypto_policies_fips.stdout
         - rhel9stig_disruption_high
       ansible.builtin.command: dnf -y reinstall crypto-policies
       changed_when: true
@@ -146,15 +146,15 @@
     - name: "HIGH | RHEL-09-672020 | PATCH | RHEL 9 cryptographic policy must not be overridden. | ReEnable FIPS"
       when:
         - discovered_crypto_policies_fips is defined
-        - "'PASS' in discovered_crypto_policies_fips.stdout"
+        - discovered_crypto_policies_fips.rc != 0 or 'does NOT match' in discovered_crypto_policies_fips.stdout
         - rhel9stig_disruption_high
-      ansible.builtin.command: update-crypto-policies --set FIPS
+      ansible.builtin.command: "update-crypto-policies --set {{ combined_crypto_policy_config }}"
       changed_when: true
 
     - name: "HIGH | RHEL-09-672020 | WARN | RHEL 9 cryptographic policy must not be overridden."
       when:
         - discovered_crypto_policies_fips is defined
-        - discovered_crypto_policies_fips.stdout | length > 0
+        - discovered_crypto_policies_fips.rc != 0 or 'does NOT match' in discovered_crypto_policies_fips.stdout
         - not rhel9stig_disruption_high
       ansible.builtin.debug:
         msg: "Warning!! Please Investigate 672020 - Crypto files not pointing to FIPS"
@@ -162,7 +162,7 @@
     - name: "HIGH | RHEL-09-672020 | WARN | RHEL 9 cryptographic policy must not be overridden."
       when:
         - discovered_crypto_policies_fips is defined
-        - discovered_crypto_policies_fips.stdout | length > 0
+        - discovered_crypto_policies_fips.rc != 0 or 'does NOT match' in discovered_crypto_policies_fips.stdout
         - not rhel9stig_disruption_high
       ansible.builtin.import_tasks:
         file: warning_facts.yml

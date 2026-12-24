@@ -1,6 +1,6 @@
 # RHEL9STIG
 
-## Based on STIG V2R9 - 2026 December - Remote syslog forwarder fix
+## Based on STIG V2R9 - 2026 December - Remote syslog forwarder fix, community issue fixes
 
 - **RHEL-09-652055 wrote a forwarder to the role's placeholder log server, and the forwarder never
   loaded.** With the rule on, the task wrote `/etc/rsyslog.d/remote_log_server.conf` targeting the
@@ -95,6 +95,393 @@
   Comments in `defaults/main/audit.yml` and the molecule scenarios that named variables or files
   that no longer exist are corrected, and the QuickStart no longer says only `--extra-vars` can
   override the audit branch
+
+- **RHEL-09-611145 broke sudo for every user, root included.** The control cut `pam_succeed_if` and
+  everything after its first character out of each matching line in `/etc/pam.d/sudo`, leaving lines
+  such as `auth sufficient .`, so sudo stopped with "unable to initialize PAM: Critical error -
+  immediate abort", and it changed only one line per run. **A host that ran the old task has broken
+  sudo until this version runs.** The control now removes every `pam_succeed_if` line, and also any
+  line an earlier run left ending in a bare `.` where the module name should be. On a file planted
+  with the old task's output, sudo works again for root and a planted user, the audit passes, and a
+  second run changes nothing (addresses ansible-lockdown/RHEL9-STIG#224; thank you @karlg100)
+
+- **RHEL-09-611170 commented out its own setting on the second run.** The discovery filtered `grep`
+  output with `grep -v "^#"`, which never matched the `file:line` records, so the second run
+  commented out the `certificate_verification` line the first run had written, the third run made it
+  `##`, and the value was never restored. The control now comments out active
+  `certificate_verification` lines in `sssd.conf` and `conf.d` except
+  `/etc/sssd/conf.d/certificate_verification.conf`, and sets `ocsp_dgst=sha512` in `[sssd]` there
+  with root ownership and `u-x,go-rwx`. On a host with conflicting values the setting is fixed,
+  `sssctl config-check` passes, sssd starts, and runs 2 and 3 change nothing, even after an sssd
+  restart (addresses ansible-lockdown/RHEL9-STIG#244; thank you @karlg100)
+
+- **RHEL-09-611165 never added `pam_cert_auth`, and stopped the play when `sssd.conf` was missing.**
+  The task only rewrote an existing `pam_cert_auth = false` line, so an absent option stayed absent,
+  and a host without `/etc/sssd/sssd.conf` failed with "Destination does not exist". The control now
+  sets `pam_cert_auth = True` in the `[pam]` section of `/etc/sssd/sssd.conf`, sets root:root and
+  `u-x,go-rwx` (a stricter mode is kept), and restarts sssd. When the file is missing it warns and
+  creates nothing. sssd starts, `sssctl config-check` passes, the audit passes, and a second run
+  changes nothing (addresses ansible-lockdown/RHEL9-STIG#230; thank you @karlg100)
+
+- **RHEL-09-671025 did nothing when `password-auth` had no `pam_unix` password line.** The repair
+  matched a `pam_pwquality ... sha512<digit>` line that never exists, so no line was added. The
+  control now inserts `password sufficient pam_unix.so sha512 shadow use_authtok` before
+  `pam_deny.so`, or at the end of the file when there is no `pam_deny` line, and its discovery also
+  runs in check mode. On a planted file the audit passes and a second run changes nothing; a stock
+  file is left untouched (addresses ansible-lockdown/RHEL9-STIG#229; thank you @karlg100)
+
+- **RHEL-09-611135 wrote `crypt_style` to a new `[default]` section and left `[defaults]`
+  unchanged.** The task used `section: 'default'`, so a host with `crypt_style = md5` in
+  `[defaults]` (the section the check text names) kept md5. It also created `/etc/libuser.conf` on
+  hosts without libuser. The task now sets `crypt_style = sha512` in `[defaults]` and removes
+  `crypt_style` from the stray `[default]` section earlier releases wrote. When libuser is not
+  installed it raises a warning instead of creating the file, because the V2R9 check text has no Not
+  Applicable note. On Rocky 9 with md5 planted, the new task fixed `[defaults]`, removed the stray
+  line, changed nothing on a second run, and the audit went from FAIL to PASS (addresses
+  ansible-lockdown/RHEL9-STIG#218; thank you @karlg100)
+
+- **RHEL-09-411100 failed the play when it found an account other than root with UID 0.** The awk
+  discovery exited with the number of matches, so one extra account gave rc 1 and a fatal error
+  instead of the warning. An unused copy in the prelim tasks did the same on untagged runs and under
+  `--tags users`. The control now lists the accounts with `awk` through `argv` and no exit count,
+  and the prelim copy is gone. With `extra-root` at UID 0 on Rocky 9, the new role warned with the
+  account name and finished, and the audit reports FAIL until the account is removed (addresses
+  ansible-lockdown/RHEL9-STIG#219; thank you @karlg100)
+
+- **RHEL-09-411050 changed `INACTIVE` only when it read -1, so 90, 120 or a missing line stayed
+  noncompliant.** The task now reads the last active `INACTIVE` in `/etc/default/useradd` and sets
+  it to `rhel9stig_user_inactive_days` when the value is missing, negative, not a number or above
+  it; a stricter value from 0 to 35 is kept. It writes the line with `lineinfile`, so a duplicate
+  earlier line no longer hides the change. On Rocky 9 the new task set 35 from 90, 120, 36, -1, abc,
+  a commented line and a duplicate pair, kept 0, 7 and 35, changed nothing on a second run, and the
+  audit went from FAIL to PASS (addresses ansible-lockdown/RHEL9-STIG#220; thank you @karlg100)
+
+- **RHEL-09-611155 stopped the play when two or more accounts had an empty password, and `--tags
+  RHEL-09-611155` skipped the rule.** Its prelim discovery exited with the number of accounts,
+  allowed only 0 or 1, and carried only the `passwords` tag. The control now reads the names of
+  accounts with an empty password field from `/etc/shadow` in its own block, names the accounts in
+  its warning, and locks them only when `rhel9stig_disruption_high` is true; the prelim task is
+  gone. With two empty-password accounts on Rocky 9, the new role locked both, changed nothing on a
+  second run, and the audit went from FAIL to PASS (addresses ansible-lockdown/RHEL9-STIG#223; thank
+  you @karlg100)
+
+- **RHEL-09-411110 compared user names instead of group IDs, so it never reported a duplicate GID.**
+  It read field 1 of `getent passwd`. The control now reads the local group database (`getent` with
+  `service: files`), lists every GID that more than one group shares, and names those groups in the
+  warning. With GID 10 and GID 24001 each shared on Rocky 9, the new task warned with both GIDs and
+  all four group names, matching the audit's FAIL, and stayed silent once the duplicates were
+  removed (addresses ansible-lockdown/RHEL9-STIG#227; thank you @karlg100)
+
+- **RHEL-09-611080 never changed an account and warned on every host.** The patch task tested `item
+  in prelim_interactive_users`, the keys of a registered result, so it skipped every account, and
+  discovery counted system accounts, which RHEL 9 ships with a minimum of 0. The control now acts on
+  interactive accounts only, as the check text excludes system accounts, sets them with `passwd -n
+  1`, and its discovery also runs in check mode. On Rocky 9 the new task set interactive accounts to
+  1, left system accounts alone, raised no warning on a clean host, and the audit went from FAIL to
+  PASS (addresses ansible-lockdown/RHEL9-STIG#248; thank you @karlg100)
+
+- **RHEL-09-411010 raised a stricter `PASS_MAX_DAYS` to 60, and RHEL-09-411015 skipped accounts
+  whose maximum was empty, -1 or 0.** RHEL-09-411010 now keeps an active value from 1 to
+  `rhel9stig_pass_max_days` and writes 60 only when the setting is missing, 0, negative, not a
+  number or above it. RHEL-09-411015 now also selects accounts with a maximum of 0 or below or
+  empty, as the check text's second command does, and no longer skips locked accounts; it still
+  skips root and accounts outside `UID_MIN` to `UID_MAX`. On Rocky 9 the new role kept 30, set the
+  empty, -1, 0, 99999 and locked accounts to 60, changed nothing on a second run, and both audits
+  passed (addresses ansible-lockdown/RHEL9-STIG#254; thank you @karlg100)
+
+- **The password quality controls missed compact and absent settings, and lowered stricter ones.**
+  RHEL-09-611065, RHEL-09-611070, RHEL-09-611100, RHEL-09-611105, RHEL-09-611110 and RHEL-09-611115
+  matched only `key =` with a space and could never add a missing key, so `lcredit=0` stayed in
+  force; RHEL-09-611105, RHEL-09-611110 and RHEL-09-611115 also failed the play when run alone.
+  RHEL-09-611060, RHEL-09-611090 and RHEL-09-611120 to RHEL-09-611130 had the same insert gap. Each
+  control now sets its own line in `/etc/security/pwquality.conf` and leaves a value that is already
+  as strict or stricter, such as `difok = 12` or `lcredit = -2`, and comments alone. Absent, compact
+  and stricter plants now pass the audit, and a weaker value in `pwquality.conf.d` is overridden by
+  the main file (addresses ansible-lockdown/RHEL9-STIG#255, ansible-lockdown/RHEL9-STIG#256 and
+  ansible-lockdown/RHEL9-STIG#257; thank you @karlg100)
+
+- **RHEL-09-255064, RHEL-09-255065, RHEL-09-255070 and RHEL-09-255075 never repaired the SSH crypto
+  policy.** When the backend held algorithms outside the DoD list, the task that should trigger the
+  reinstall handler was a `debug`, which never reports a change, so the handler never ran. The four
+  tasks now report a change, so a host on the DEFAULT policy is set to FIPS in one run and the audit
+  passes; a second run changes nothing (addresses ansible-lockdown/RHEL9-STIG#243; thank you
+  @karlg100)
+
+- **Setting `rhel9stig_system_uses_ipv6` had no effect.** The variable and its guard on
+  RHEL-09-254010 to RHEL-09-254040 had been removed, so the IPv6 kernel parameter controls ran even
+  when it was set to false. The variable is back with a default of `true`, which keeps the current
+  behavior; with `false` the seven controls are skipped, and the role warns when IPv6 is still
+  enabled on the host. With `false` no IPv6 sysctl file was written and the warning was raised; with
+  the default the audit passes all seven (addresses ansible-lockdown/RHEL9-STIG#252; thank you
+  @karlg100)
+
+- **RHEL-09-432025 left `!authenticate` in place.** The task removed only a line consisting of
+  `!authenticate` alone, which is not valid sudoers, so `Defaults !authenticate`, `Defaults
+  env_reset, !authenticate, timestamp_timeout=5` and scoped forms such as `Defaults:root
+  !authenticate` all survived. The control now removes every `!authenticate` from active `Defaults`
+  lines in `/etc/sudoers` and the included drop-ins, drops a line left with no settings, leaves
+  comments alone and checks each file with `visudo -cf` before writing it. With those lines planted,
+  `visudo -c` still passes and the audit now passes (addresses ansible-lockdown/RHEL9-STIG#235;
+  thank you @karlg100)
+
+- **RHEL-09-232040 and RHEL-09-255115 left cron and sshd package files with a drifted owner, group
+  or mode.** They only cleared bits on a fixed list, so a mode stricter than packaged, an owner
+  change, or any file not on the list (such as `/etc/sysconfig/crond` at 0666) stayed a finding.
+  Both now run the check text's `rpm --verify` filter on `cronie`/`crontabs` and `openssh-server`.
+  When owner, group or mode differ, they run `rpm --setugids` then `rpm --setperms`, verify again,
+  and warn on anything left, naming `dnf reinstall` as the manual step. On Rocky 9, planted drift on
+  six files was restored to packaged values, the audit went from FAIL to PASS, and a second run
+  changed nothing (addresses ansible-lockdown/RHEL9-STIG#217; thank you @karlg100)
+
+- **RHEL-09-232250 and RHEL-09-232255 missed files without a valid group or owner, and could fail
+  the play.** They read only the first filesystem's `find` output and warned only when it held two
+  or more paths; when that first mount was a skipped bind mount the play failed with "object of type
+  'dict' has no attribute 'stdout_lines'". They now gather the findings from every local filesystem,
+  remove duplicates, and warn on any finding. On Rocky 9 with a clean first filesystem and a single
+  orphan file on a second one, the old tasks failed and the new ones named the file (addresses
+  ansible-lockdown/RHEL9-STIG#228; thank you @karlg100)
+
+- **RHEL-09-232015 and RHEL-09-232020 failed the play instead of fixing writable library directories
+  and files.** Their discovery ran `ls -l` and kept the last field, which returned child names, `0`
+  from `total 0`, or a relative symlink target, so the fix task failed with "file (...) is absent";
+  232015 also set no mode, and 232020 added owner-execute. Discovery now runs the check text's
+  `find` commands directly (232020 limited to `*.so*` as its check text is), and both remove group
+  and world write only. On Rocky 9 a 0777 library directory became 0755 and a 0666 `.so` file became
+  0644, the audits went from FAIL to PASS, and a second run changed nothing (addresses
+  ansible-lockdown/RHEL9-STIG#236; thank you @karlg100)
+
+- **RHEL-09-232215 checked the owner instead of the group and warned with file names.** It searched
+  for directories with `-uid +1000` and listed their contents, so a library directory owned by group
+  `stiggrp` was missed and files inside a user-owned directory were reported instead. It now runs
+  the check text's `find ... ! -group root -type d` and warns with the group and path of each
+  directory for review against the required system accounts. On Rocky 9 the old task warned
+  `['libown.so', 'libown.so']`; the new one names `stiggrp /usr/lib/stig-grp` and `stigsys
+  /usr/lib/stig-sys` (addresses ansible-lockdown/RHEL9-STIG#237; thank you @karlg100)
+
+- **RHEL-09-252070 and RHEL-09-252075 never found or removed `shosts.equiv` and `.shosts` files
+  below `/`.** Their search looked only in `/` itself, and the removal passed the whole find result
+  as the path; 252075 also warned whenever it ran. Both now search the whole tree, hidden
+  directories included, as the check text's `find / -name` does, remove each found file by its path,
+  and 252075 warns only when it finds a file. On Rocky 9 the old tasks left all four planted trust
+  files; the new ones removed them, the audits went from FAIL to PASS, and a second run changed
+  nothing (addresses ansible-lockdown/RHEL9-STIG#225; thank you @karlg100)
+
+- **RHEL-09-231095 and RHEL-09-231100 rewrote the /boot line in /etc/fstab from live mount facts, so
+  each run dropped the other control's option and reset the source, defaults and dump/pass fields.**
+  A planted `UUID=<real> /boot ext4 defaults 1 2` became `UUID=N/A /boot ext4
+  rw,relatime,nodev,nosuid 0 0` and changed again on every run. Each control now edits the existing
+  /boot line in place and adds only its own option, keeping the source, type and dump/pass fields.
+  231100 no longer adds `nodev`. The same plant now gives `defaults,nodev,nosuid 1 2`, the second
+  run changes nothing, and after a remount the 231095 and 231100 audits pass (addresses
+  ansible-lockdown/RHEL9-STIG#212; thank you @karlg100)
+
+- **RHEL-09-651010 reported a change on every run and failed the play when AIDE found both added and
+  removed files.** An `echo` task marked changed notified the database handler every run, the `aide
+  --check` handler was always changed, and it accepted only rc 0, 1, 4, 5 and 7, although AIDE's rc
+  is a bitmask (rc 3 failed the play). The handler is now notified only when the package is
+  installed, the database is missing or `rhel9stig_aide_db_recreate` is set. The weekly age-based
+  rebuild and `rhel9stig_aide_db_file_age` are removed. The check accepts rc 0 to 7 without
+  reporting a change, and its warning now reaches the warning summary. Second runs report no AIDE
+  change; with rc 3 planted the old handler failed and the new one warns (addresses
+  ansible-lockdown/RHEL9-STIG#213; thank you @karlg100)
+
+- **RHEL-09-651015 wrote a crontab line into /etc/cron.daily/aide, which run-parts never executes,
+  so the daily AIDE check never ran.** The file was a 0644 crontab entry, and run-parts runs only
+  executable scripts. `rhel9stig_aide_cron_file` now defaults to `/etc/cron.d/aide`, the old entry
+  in /etc/cron.daily/aide is removed (the file goes with it when it was the only entry), and the
+  unused `rhel9stig_aide_cron_day` is now applied. The audit variables file no longer writes
+  `rhel9stig_aide_cron_file`, `rhel9stig_aide_cron` or `rhel9stig_postfix_client_conf`, which the
+  audit no longer reads. On the state the old code produced, the 651015 audit failed; after the fix
+  it passes and a second run changes nothing (addresses ansible-lockdown/RHEL9-STIG#234; thank you
+  @karlg100)
+
+- **RHEL-09-653110 left /etc/audit/audit.rules and a newly templated rules file at 0640.** The
+  control runs before the audit rules template and the augenrules handler, and augenrules sets
+  audit.rules to 0640 whenever it rewrites it. The template also created
+  /etc/audit/rules.d/audit.rules at 0640. The template now uses `u-x,go-rwx`, and a handler after
+  augenrules removes group and other access from audit.rules. V2R9 checks every file in
+  /etc/audit/rules.d, so the rules discovery now includes files without a `.rules` suffix. On a
+  planted 0640 state the 653110 audit failed after the old code and passes after the fix, and a
+  second run changes nothing (addresses ansible-lockdown/RHEL9-STIG#214; thank you @karlg100)
+
+- **RHEL-09-213110 ran `grubby --remove-args=noexec` on every run, never flagged a reboot, and did
+  nothing in check mode.** It depended on dmesg text that rotates out of the ring buffer. The
+  control now follows the check text: it removes a `noexec` kernel argument only when `grubby
+  --info=ALL` shows one, notifies the reboot handler, and warns when the CPU does not report the NX
+  flag; its discovery now also runs in check mode. With `noexec=off` planted, the 213110 audit
+  failed; after the fix the argument is gone, `noexec32=off` is kept, the audit passes and a second
+  run changes nothing (addresses ansible-lockdown/RHEL9-STIG#215; thank you @karlg100)
+
+- **RHEL-09-231110, 231115 and 231120 skipped a normal tmpfs /dev/shm, overwrote each other's fstab
+  options, and never applied the options to the running mount.** Mount facts drop a `tmpfs` source,
+  so the role warned "no /dev/shm mount", and each task rebuilt the fstab entry from the same live
+  options. One task now reads /dev/shm with `findmnt`, writes a single fstab entry carrying every
+  enabled option, and remounts /dev/shm whenever the live mount lacks one, even if fstab was already
+  right. With `exec,dev,suid` planted, the old code skipped all three; the fix sets fstab and the
+  live mount to nodev, noexec and nosuid, a second run changes nothing, and the 231110, 231115 and
+  231120 audits go from fail to pass (addresses ansible-lockdown/RHEL9-STIG#250; thank you
+  @karlg100)
+
+- **RHEL-09-291025 set `AuditBackend=LinuxAudit` but left a running USBGuard daemon on its old
+  backend, and failed the play when the daemon config was absent.** The edit notified nothing,
+  matched commented lines, and the existing handler would have started a stopped daemon. The control
+  now skips a missing config, edits only an uncommented `AuditBackend` line, and restarts USBGuard
+  only when it is already running. On a running daemon the PID now changes after the edit and stays
+  the same on a second run, and a stopped daemon stays stopped (addresses
+  ansible-lockdown/RHEL9-STIG#253; thank you @karlg100)
+
+- **RHEL-09-271040 left automatic GUI login enabled.** `insertafter: '[daemon]'` was read as a regex
+  character class, so `AutomaticLoginEnable=false` was appended at the end of
+  `/etc/gdm/custom.conf`, after `[security]`. The `AutomaticLoginEnable=true` lines were left in
+  `[daemon]`, and gdm kept them. The task now sets the option in the `[daemon]` section with
+  `ini_file`, which replaces every copy, and runs only on a GUI host, so a host without gdm no
+  longer gets the file. On Rocky 9 a file with two true lines ended with a single
+  `AutomaticLoginEnable=false` under `[daemon]`, and a second run changed nothing (addresses
+  ansible-lockdown/RHEL9-STIG#221; thank you @karlg100)
+
+- **RHEL-09-171011 wrote the login banner into the wrong key, and dconf rejected it.** The task put
+  the banner text in `banner-message-enable` and never wrote `banner-message-text`. Its raw line
+  breaks also made `dconf update` fail ("Key file contains line ... which is not a key-value pair"),
+  so the `Update_dconf` handler failed the play. The task now writes `banner-message-text` as one
+  quoted value, with single line breaks and the trailing space the check text shows. On Rocky 9
+  `dconf update` succeeded, `gsettings get org.gnome.login-screen banner-message-text` matched the
+  XCCDF fix text exactly, and a second run changed nothing (addresses
+  ansible-lockdown/RHEL9-STIG#245; thank you @karlg100)
+
+- **RHEL-09-652060 never added the cron logging line when it was missing.** The task used `backrefs:
+  true`, and with backrefs a file with no `cron.*` line is left as it is, so `insertafter` never
+  ran. The task now writes the literal `cron.* /var/log/cron` line, replacing an existing `cron.*`
+  selector or adding it after `# Log cron stuff`. On Rocky 9, with the cron line removed from
+  `/etc/rsyslog.conf`, the line was added, `rsyslogd -N1` passed, and a second run changed nothing
+  (addresses ansible-lockdown/RHEL9-STIG#222; thank you @karlg100)
+
+- **RHEL-09-652025 left rsyslog network listeners enabled, and failed with two drop-ins.** The
+  pattern for the main file was anchored at the line start, so `$ModLoad imtcp`,
+  `$InputTCPServerRun`, `module(load=...)` and `input(type=...)` never matched. The drop-in task ran
+  only with more than one drop-in and then stopped the play with `invalid group reference 3`. The
+  task now reads `/etc/rsyslog.conf` and every file in `/etc/rsyslog.d`, including hidden ones, and
+  comments out each listener line and each `module`/`input` statement, including those spread over
+  several lines. Forwarders are left alone. On Rocky 9 every planted listener was commented out,
+  `rsyslogd -N1` passed, and a second run changed nothing (addresses
+  ansible-lockdown/RHEL9-STIG#242; thank you @karlg100)
+
+- **Root SSH login stayed enabled from an sshd drop-in, and the play reported `ok`.** The sixteen
+  tasks that comment a directive out of the other drop-ins (RHEL-09-255025 to RHEL-09-255175) passed
+  the whole `find` result as the path (`item` rather than `item.path`). `replace` got a path that
+  does not exist and returned rc 257, and `failed_when: rc != 257` passed only because every file
+  failed. They now use `item.path` and drop the rc check, which no other task read. On Rocky 9,
+  `/etc/ssh/sshd_config.d/01-permitrootlogin.conf` went from `PermitRootLogin yes` to
+  `#PermitRootLogin yes`, `sshd -T` reported `permitrootlogin no`, and a second run changed nothing
+  (addresses ansible-lockdown/RHEL9-STIG#241; thank you @karlg100)
+
+- **RHEL-09-611190 never found a private key.** The task searched the literal path `/home/*/.ssh`,
+  which find does not expand. Its pattern matched nothing, and the warning read `.stdout` from a
+  looped result, where it is never defined. It now checks the `.ssh` directory of each interactive
+  account, finds files holding a PEM or OpenSSH private key (hidden files included), and tests each
+  with `ssh-keygen -y -P ''`. The warning names every key that opens without a passphrase. It also
+  runs in check mode. On Rocky 9 it named an unencrypted `id_ed25519` and a hidden unencrypted RSA
+  key, and it did not name a passphrase-protected key (addresses ansible-lockdown/RHEL9-STIG#226;
+  thank you @karlg100)
+
+- **Changes to chrony.conf and auditd.conf took effect only at the next restart.** RHEL-09-252020
+  rewrote `/etc/chrony.conf`, and fifteen auditd controls (RHEL-09-653020 to RHEL-09-653105) edited
+  `/etc/audit/auditd.conf`, but none notified a handler. chronyd and auditd kept the old settings
+  until they were next restarted. The auditd.conf edits now notify `Restart_auditd`, which also
+  starts auditd if it was stopped. The chrony template notifies a new `Restart_chronyd` handler,
+  skipped in containers. On Rocky 9 both handlers were notified when the files changed and not on a
+  second run (addresses ansible-lockdown/RHEL9-STIG#238; thank you @karlg100)
+
+- **RHEL-09-252050 accepted extra mail relay restrictions and failed without postfix.** The check
+  was a substring match, so `permit,permit_mynetworks,reject` counted as compliant. The warning
+  fired only when the value was empty, postfix was never reloaded, `postconf` stopped the play when
+  postfix was absent, and check mode skipped the read. The task now runs only when postfix is
+  installed, reads the value with `postconf -h` (also in check mode), and compares the entries in
+  order. It sets `permit_mynetworks,reject` when `rhel9stig_disruption_high` is true, and otherwise
+  warns with the current value. postfix is reloaded only if it is running. On Rocky 9
+  `permit,permit_mynetworks,reject` was corrected and postfix reloaded, a stopped postfix stayed
+  stopped, and a second run changed nothing (addresses ansible-lockdown/RHEL9-STIG#251; thank you
+  @karlg100)
+
+- **Audit output export failed or hid missing files, and audit_only raised a false warning.** The
+  `copy` method passed `flat`, which `ansible.builtin.copy` does not accept, and read the source
+  from the controller, so the host failed; the `fetch` method ran with `failed_when: false` and
+  `changed_when: true`, so a missing result file went unnoticed. Collection now runs in a `block`
+  that copies on the managed node with `remote_src` and raises the `FETCH_AUDIT_FILES` warning from
+  `rescue`, and an audit_only run collects only the pre-remediation file. On Rocky 9 both methods
+  delivered the files, a missing file raised the warning, and audit_only collected its one file with
+  no warning (addresses ansible-lockdown/RHEL9-STIG#231; thank you @karlg100)
+
+- **The audit vars file broke or skipped the GUI audit tests.** The vars template was rendered
+  before the Gnome and dconf discovery tasks ran. So `rhel9stig_gui` rendered false on a GNOME host
+  and every RHEL-09-27xxxx test was skipped; with `rhel9stig_gui` set, `rhel9stig_dconf_db` was
+  missing and the pre-remediation audit stopped with "map has no entry for key". The template also
+  read the keyfile list from the wrong result and would have rendered the database name `local`
+  instead of its keyfile directory `local.d`. The discovery now runs before the audit vars are
+  rendered, and the template renders `local.d` and the file list from `prelim_dconf_locald_files`.
+  On Rocky 9 with the GUI rules applied, RHEL-09-271025, 271065 and 271085 moved from fail to pass
+  in the role's own audit (addresses ansible-lockdown/RHEL9-STIG#232; thank you @karlg100)
+
+- **The Molecule verify step accepted executable modes for audit configuration files and SSH private
+  host keys.** The RHEL-09-653110 and RHEL-09-255120 assertions used `^[0-6]00$`, which accepted
+  100, 300 and 500 and rejected a mode of 0. They now use `^(0|[0246]00)$`, which accepts only 0,
+  200, 400 and 600 (addresses ansible-lockdown/RHEL9-STIG#233; thank you @karlg100)
+
+- **audit_only hardened the host when setup_audit was false.** The pre-remediation audit, the only
+  path to the audit_only stop, ran only when `setup_audit` was true, so with `audit_only: true` and
+  `setup_audit: false` every control ran; on Rocky 9 RHEL-09-611135 rewrote `/etc/libuser.conf`. The
+  audit now runs for `run_audit` or `audit_only` whether or not `setup_audit` is set. Under
+  audit_only it checks for the audit binary first and fails with a clear message when it is missing,
+  and it renders the audit vars. On Rocky 9 an audit_only run without the binary failed before
+  writing anything, and with the binary it audited and stopped with no control run (addresses
+  ansible-lockdown/RHEL9-STIG#246; thank you @karlg100)
+
+- **Two control task files are split so ansible-lint passes.** The fixes above took
+  `tasks/Cat2/RHEL-09-232xxx.yml` to 105 tasks and `tasks/Cat2/RHEL-09-611xxx.yml` to 113, over
+  ansible-lint's limit of 100 that Repo QA enforces. They are now `RHEL-09-2320xx.yml`,
+  `RHEL-09-2321xx.yml` and `RHEL-09-2322xx.yml`, and `RHEL-09-6110xx.yml` and `RHEL-09-6111xx.yml`,
+  imported in the same order with every task unchanged. `defaults/main/main.yml` is regenerated from
+  its layout spec with a section for each new file; its only value changes are the ones above:
+  `rhel9stig_aide_cron_file` is `/etc/cron.d/aide`, `rhel9stig_aide_db_file_age` is removed and
+  `rhel9stig_system_uses_ipv6` is added
+
+- **RHEL-09-611010 never set `retry` where the check text reads it.** The control set `retry=` only
+  as an argument on the `pam_pwquality` lines of `system-auth` and `password-auth`, while the check
+  text and fix text read `retry` from `/etc/security/pwquality.conf` or a file in
+  `pwquality.conf.d`. The control now also sets `retry = 3` (`rhel9stig_pam_retry`) in
+  `/etc/security/pwquality.conf`, keeping a stricter value from 1 up, and the PAM arguments stay as
+  they were. On Rocky 9 a missing value became `retry = 3`, a 5 became 3, a 2 was kept, check mode
+  wrote nothing and a second run changed nothing
+
+- **RHEL-09-411015 and RHEL-09-611080 left root's password ages unset.** Both controls acted only on
+  accounts with a UID from `UID_MIN` to `UID_MAX`, so root kept a maximum of 99999 days and a
+  minimum of 0, and SCC failed both controls on root. Root is now included: the maximum becomes 60
+  days and the minimum 1 day. The connecting user is still skipped and named in the warning. On
+  Rocky 9 the new tasks set root and an interactive account to 1 and 60 days, and a second run
+  changed nothing
+
+- **RHEL-09-231095 never set `nodev` on `/boot` on a UEFI host.** The task ran only when
+  `rhel9stig_legacy_boot` was true, which the role sets only on BIOS hosts, but the check text has
+  no such exception, so on a UEFI host `/boot` kept no `nodev` and SCC failed the control. The task
+  now runs whenever `/boot` is a separate mount, as RHEL-09-231100 already did
+
+- **RHEL-09-672020 reinstalled `crypto-policies` on every run and could never re-apply the policy.**
+  It branched on `PASS` appearing in `update-crypto-policies --check`, which prints no such word, so
+  the reinstall fired on every run under `rhel9stig_disruption_high` and the `--set FIPS` branch
+  never fired. Both now act only when the check reports the policy out of sync, the warning likewise
+  fires only then, and the re-apply sets `combined_crypto_policy_config` rather than a literal
+  `FIPS`, so a configured subpolicy is kept. On Rocky 9 with a planted back-end file the old task
+  reinstalled on every run and left the check failing; the new one reinstalled and re-applied FIPS
+  once, and a second run and a run on a converged host changed nothing
+
+- **Five file mode controls added permissions instead of only removing them.** RHEL-09-232010
+  (system commands), RHEL-09-232025 (`/var/log`) and RHEL-09-232035 (audit tools) set `u+x,go-w`,
+  RHEL-09-232050 (interactive home directories) set `u+x,g-w,o-rwx`, and RHEL-09-412035 set
+  `/etc/profile.d/tmout.sh` to `u+x,go-w,go+x`, although each check fails only on group or other
+  access and `tmout.sh` is sourced, not run. They now only remove permissions: `go-w`, `g-w,o-rwx`,
+  and `a-x,go-w` for an existing `tmout.sh` (a new one is created 0644). RHEL-09-232010 also lists
+  files with the check text's `find` instead of parsing `ls -l`, which returned a link's target
+  rather than its path. On Rocky 9 a non-executable 0666 file under `/usr/libexec` became 0644
+  instead of 0744, and `tmout.sh` 0644 instead of 0755
 
 ## Based on STIG V2R9 - 2026 October - Community updates
 

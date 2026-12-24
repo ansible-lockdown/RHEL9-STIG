@@ -401,8 +401,11 @@
   block:
     - name: HIGH | RHEL-09-252070 | AUDIT | There must be no shosts.equiv files on RHEL 9. | find files
       ansible.builtin.find:
-        path: /
-        pattern: shosts.equiv
+        paths: /
+        patterns: shosts.equiv
+        recurse: true
+        hidden: true
+        file_type: any
       register: discovered_shosts_equiv
 
     - name: HIGH | RHEL-09-252070 | PATCH | There must be no shosts.equiv files on RHEL 9. | Remove files
@@ -410,7 +413,7 @@
         - discovered_shosts_equiv.files | length > 0
         - rhel9stig_disruption_high
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         state: absent
       loop: "{{ discovered_shosts_equiv.files }}"
 
@@ -437,23 +440,25 @@
   block:
     - name: HIGH | RHEL-09-252075 | AUDIT | There must be no .shosts files on RHEL 9. | find files
       ansible.builtin.find:
-        path: /
+        paths: /
+        patterns: .shosts
+        recurse: true
         hidden: true
-        pattern: .shosts
+        file_type: any
       register: discovered_dot_shosts
 
     - name: HIGH | RHEL-09-252075 | PATCH | There must be no .shosts files on RHEL 9. | Remove files
       when:
-        - discovered_dot_shosts is defined
+        - discovered_dot_shosts.files | length > 0
         - rhel9stig_disruption_high
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         state: absent
       loop: "{{ discovered_dot_shosts.files }}"
 
     - name: HIGH | RHEL-09-252075 | WARN | There must be no .shosts files on RHEL 9. | Warn if not removing files found
       when:
-        - discovered_dot_shosts is defined
+        - discovered_dot_shosts.files | length > 0
         - not rhel9stig_disruption_high
       ansible.builtin.import_tasks:
         file: warning_facts.yml
@@ -527,6 +532,7 @@
         - "(rhel9stig_dod_ciphers | join (',')) not in discovered_openssh_ciphers.stdout"
       ansible.builtin.debug:
         msg: "Crypto policies being reinstalled as handler"
+      changed_when: true
       notify: Reinstall_crypto_policies
 
     - name: "HIGH | RHEL-09-255064 | WARN | The RHEL 9 SSH client must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections."
@@ -569,6 +575,7 @@
         - "(rhel9stig_dod_ciphers | join (',')) not in discovered_openssh_server_ciphers.stdout"
       ansible.builtin.debug:
         msg: "Crypto policies being reinstalled as handler"
+      changed_when: true
       notify: Reinstall_crypto_policies
 
     - name: "HIGH | RHEL-09-255065 | WARN | The RHEL 9 SSH server must be configured to use only DOD-approved encryption ciphers employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections."
@@ -611,6 +618,7 @@
         - "(rhel9stig_dod_macs | join (',')) not in discovered_openssh_macs.stdout"
       ansible.builtin.debug:
         msg: "Crypto policies being reinstalled as handler"
+      changed_when: true
       notify: Reinstall_crypto_policies
 
     - name: "HIGH | RHEL-09-255070 | WARN | The RHEL 9 SSH client must be configured to use only DOD-approved Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH client connections."
@@ -653,6 +661,7 @@
         - "(rhel9stig_dod_macs | join (',')) not in discovered_openssh_server_macs.stdout"
       ansible.builtin.debug:
         msg: "Crypto policies being reinstalled as handler"
+      changed_when: true
       notify: Reinstall_crypto_policies
 
     - name: "HIGH | RHEL-09-255075 | WARN | The RHEL 9 SSH server must be configured to use only Message Authentication Codes (MACs) employing FIPS 140-3 validated cryptographic hash algorithms to protect the confidentiality of SSH server connections."
@@ -672,7 +681,9 @@
         warn_control_id: "HIGH | RHEL-09-255075"
 
 - name: HIGH | RHEL-09-271040 | PATCH | RHEL 9 must not allow unattended or automatic logon via the graphical user interface.
-  when: rhel_09_271040
+  when:
+    - rhel_09_271040
+    - rhel9stig_gui
   tags:
     - RHEL-09-271040
     - CAT1
@@ -682,13 +693,11 @@
     - V-258018
     - NIST800-53R4_CM-6
     - gui
-  ansible.builtin.lineinfile:
+  community.general.ini_file:
     path: /etc/gdm/custom.conf
-    regexp: "{{ item.regexp }}"
-    line: "{{ item.line }}"
-    insertafter: "{{ item.after | default(omit) }}"
+    section: daemon
+    option: AutomaticLoginEnable
+    value: 'false'
+    no_extra_spaces: true
     create: true
     mode: 'go-wx'
-  loop:
-    - { regexp: "\\[daemon\\]", line: '[daemon]' }
-    - { regexp: "(?i)^AutomaticLoginEnable=false", line: AutomaticLoginEnable=false, after: '[daemon]' }

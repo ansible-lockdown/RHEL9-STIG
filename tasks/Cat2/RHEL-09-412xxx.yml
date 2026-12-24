@@ -26,7 +26,7 @@
         dest: /etc/profile.d/tmout.sh
         group: root
         owner: root
-        mode: 'u+x,go-w,go+x'
+        mode: 'u=rw,go=r'
 
     - name: "MEDIUM | RHEL-09-412035 | PATCH | RHEL 9 must automatically exit interactive command shell user sessions after 10 minutes of inactivity. | Edit file if present"
       when: discovered_timeout_script.stat.exists
@@ -34,7 +34,7 @@
         path: /etc/profile.d/tmout.sh
         regexp: ^\s*declare -xr TMOUT=600
         line: declare -xr TMOUT=600
-        mode: 'u+x,go-w,go+x'
+        mode: 'a-x,go-w'
 
 - name: "MEDIUM | RHEL-09-412045 | PATCH | RHEL 9 must log username information when unsuccessful logon attempts occur."
   when: rhel_09_412045

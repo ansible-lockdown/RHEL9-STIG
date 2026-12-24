@@ -42,6 +42,7 @@
     - SV-257945r1038944_rule
     - V-257945
     - NIST800-53R4_AU-8
+  notify: Restart_chronyd
   ansible.builtin.template:
     src: etc/chrony.conf.j2
     dest: /etc/chrony.conf
@@ -153,7 +154,9 @@
         warn_control_id: "MEDIUM | RHEL-09-252045"
 
 - name: "MEDIUM | RHEL-09-252050 | PATCH | RHEL 9 must be configured to prevent unrestricted mail relaying."
-  when: rhel_09_252050
+  when:
+    - rhel_09_252050
+    - "'postfix' in ansible_facts.packages"
   tags:
     - RHEL-09-252050
     - CAT2
@@ -162,31 +165,43 @@
     - SV-257951r1014843_rule
     - V-257951
     - NIST800-53R4_CM-6
+  vars:
+    rhel9stig_postfix_client_current: "{{ discovered_postfix_client_restrict.stdout | default('') | regex_findall('[^\\s,]+') }}"
+    rhel9stig_postfix_client_wanted: "{{ rhel9stig_postfix_client_conf | regex_findall('[^\\s,]+') }}"
   block:
     - name: "MEDIUM | RHEL-09-252050 | AUDIT | RHEL 9 must be configured to prevent unrestricted mail relaying."
-      ansible.builtin.command: postconf -n smtpd_client_restrictions
+      ansible.builtin.command:
+        argv:
+          - postconf
+          - -h
+          - smtpd_client_restrictions
       changed_when: false
-      failed_when: discovered_postfix_client_restrict.rc not in [ 0, 1 ]
+      check_mode: false
       register: discovered_postfix_client_restrict
 
     - name: "MEDIUM | RHEL-09-252050 | PATCH | RHEL 9 must be configured to prevent unrestricted mail relaying. | configure postfix"
       when:
         - rhel9stig_disruption_high
-        - discovered_postfix_client_restrict.stdout | length == 0 or rhel9stig_postfix_client_conf not in discovered_postfix_client_restrict.stdout
-      ansible.builtin.command: "postconf -e 'smtpd_client_restrictions = {{ rhel9stig_postfix_client_conf }}'"
+        - rhel9stig_postfix_client_current != rhel9stig_postfix_client_wanted
+      notify: Reload_postfix
+      ansible.builtin.command:
+        argv:
+          - postconf
+          - -e
+          - "smtpd_client_restrictions = {{ rhel9stig_postfix_client_wanted | join(',') }}"
       changed_when: true
 
-    - name: "MEDIUM | RHEL-09-252050 | PATCH | RHEL 9 must be configured to prevent unrestricted mail relaying. | Alert Warning"
+    - name: "MEDIUM | RHEL-09-252050 | WARN | RHEL 9 must be configured to prevent unrestricted mail relaying. | Alert Warning"
       when:
         - not rhel9stig_disruption_high
-        - discovered_postfix_client_restrict.stdout | length == 0
+        - rhel9stig_postfix_client_current != rhel9stig_postfix_client_wanted
       ansible.builtin.debug:
-        msg: "Warning!! Please check postfix client restriction configurations"
+        msg: "Warning!! postfix smtpd_client_restrictions is '{{ rhel9stig_postfix_client_current | join(',') }}', expected '{{ rhel9stig_postfix_client_wanted | join(',') }}'. Set it, or document the difference with the ISSO, to meet RHEL-09-252050"
 
-    - name: "MEDIUM | RHEL-09-252050 | PATCH | RHEL 9 must be configured to prevent unrestricted mail relaying. | Warning Count"
+    - name: "MEDIUM | RHEL-09-252050 | WARN | RHEL 9 must be configured to prevent unrestricted mail relaying. | Warning Count"
       when:
         - not rhel9stig_disruption_high
-        - discovered_postfix_client_restrict.stdout | length == 0
+        - rhel9stig_postfix_client_current != rhel9stig_postfix_client_wanted
       ansible.builtin.import_tasks:
         file: warning_facts.yml
       vars:
