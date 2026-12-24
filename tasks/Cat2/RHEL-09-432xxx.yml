@@ -102,11 +102,31 @@
     - SV-258086r1102063_rule
     - V-258086
     - NIST800-53R4_IA-11
-  ansible.builtin.lineinfile:
-    path: "{{ item }}"
-    line: '!authenticate'
-    state: absent
-  loop: "{{ prelim_sudoers_files.stdout_lines }}"
+  block:
+    - name: "MEDIUM | RHEL-09-432025 | PATCH | RHEL 9 must require users to reauthenticate for privilege escalation. | Read sudoers files"
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop: "{{ prelim_sudoers_files.stdout_lines }}"
+      register: discovered_sudoers_authenticate
+
+    - name: "MEDIUM | RHEL-09-432025 | PATCH | RHEL 9 must require users to reauthenticate for privilege escalation. | Remove !authenticate from Defaults lines"
+      when: discovered_sudoers_authenticate_new != item.content | b64decode
+      vars:
+        discovered_sudoers_authenticate_new: |-
+          {%- set ns = namespace(content=item.content | b64decode) -%}
+          {%- for i in range(ns.content.count('!authenticate')) -%}
+          {%- set ns.content = ns.content | regex_replace('(?m)^([ \t]*Defaults([:@>!][^ \t\n]*)?[ \t]+[^#\n]*?)[ \t]*,[ \t]*!authenticate(?=[ \t]*(,|#|$))', '\\1') -%}
+          {%- set ns.content = ns.content | regex_replace('(?m)^([ \t]*Defaults([:@>!][^ \t\n]*)?[ \t]+)!authenticate[ \t]*,[ \t]*', '\\1') -%}
+          {%- endfor -%}
+          {{ ns.content | regex_replace('(?m)^[ \t]*Defaults([:@>!][^ \t\n]*)?[ \t]+!authenticate[ \t]*(#.*)?(\n|$)', '') }}
+      ansible.builtin.copy:
+        dest: "{{ item.item }}"
+        content: "{{ discovered_sudoers_authenticate_new }}"
+        mode: 'u-x,g-wx,o-rwx'
+        validate: /usr/sbin/visudo -cf %s
+      loop: "{{ discovered_sudoers_authenticate.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
 - name: "MEDIUM | RHEL-09-432030 | PATCH | RHEL 9 must restrict privilege elevation to authorized personnel."
   when:

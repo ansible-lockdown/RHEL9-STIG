@@ -18,5 +18,8 @@
     path: /etc/dconf/db/local.d/01-banner-message
     section: 'org/gnome/login-screen'
     mode: 'u-x,go-wx'
-    option: banner-message-enable
-    value: "{{ rhel9stig_logon_banner }}"
+    option: banner-message-text
+    value: "{{ rhel9stig_gnome_banner_text | to_json }}"
+  vars:
+    rhel9stig_gnome_banner_text: >-
+      {{ (rhel9stig_logon_banner | trim | regex_replace('\n\n+', '\n')) ~ ' ' }}

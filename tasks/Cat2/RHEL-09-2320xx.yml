@@ -1,0 +1,491 @@
+---
+
+- name: "MEDIUM | RHEL-09-232010 | PATCH | RHEL 9 system commands must have mode 755 or less permissive."
+  when:
+    - rhel_09_232010
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-232010
+    - CAT2
+    - CCI-001499
+    - SRG-OS-000259-GPOS-00100
+    - SV-257882r991560_rule
+    - V-257882
+    - NIST800-53R4_CM-5
+  block:
+    - name: "MEDIUM | RHEL-09-232010 | AUDIT | RHEL 9 system commands must have mode 755 or less permissive."
+      ansible.builtin.command:
+        argv:
+          - find
+          - -L
+          - /bin
+          - /sbin
+          - /usr/bin
+          - /usr/sbin
+          - /usr/libexec
+          - /usr/local/bin
+          - /usr/local/sbin
+          - -perm
+          - /022
+          - -type
+          - f
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_system_command_permissions.rc not in [ 0, 1 ]
+      register: discovered_system_command_permissions
+
+    - name: "MEDIUM | RHEL-09-232010 | PATCH | RHEL 9 system commands must have mode 755 or less permissive."
+      when: discovered_system_command_permissions.stdout | length > 0
+      ansible.builtin.file:
+        mode: 'go-w'
+        path: "{{ item }}"
+      loop: "{{ discovered_system_command_permissions.stdout_lines }}"
+
+- name: "MEDIUM | RHEL-09-232015 | PATCH | RHEL 9 library directories must have mode 755 or less permissive."
+  when:
+    - rhel_09_232015
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-232015
+    - CAT2
+    - CCI-001499
+    - SRG-OS-000259-GPOS-00100
+    - SV-257883r991560_rule
+    - V-257883
+    - NIST800-53R4_CM-5
+  block:
+    - name: "MEDIUM | RHEL-09-232015 | AUDIT | RHEL 9 library directories must have mode 755 or less permissive."
+      ansible.builtin.command:
+        argv:
+          - find
+          - -L
+          - /lib
+          - /lib64
+          - /usr/lib
+          - /usr/lib64
+          - -perm
+          - /022
+          - -type
+          - d
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_library_directory_perms.rc not in [ 0, 1 ]
+      register: discovered_library_directory_perms
+
+    - name: "MEDIUM | RHEL-09-232015 | PATCH | RHEL 9 library directories must have mode 755 or less permissive."
+      when: discovered_library_directory_perms.stdout | length > 0
+      ansible.builtin.file:
+        path: "{{ item }}"
+        mode: 'go-w'
+      loop: "{{ discovered_library_directory_perms.stdout_lines }}"
+
+- name: "MEDIUM | RHEL-09-232020 | PATCH | RHEL 9 library files must have mode 755 or less permissive."
+  when:
+    - rhel_09_232020
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-232020
+    - CAT2
+    - CCI-001499
+    - SRG-OS-000259-GPOS-00100
+    - SV-257884r1106306_rule
+    - V-257884
+    - NIST800-53R4_CM-5
+  block:
+    - name: "MEDIUM | RHEL-09-232020 | AUDIT | RHEL 9 library files must have mode 755 or less permissive."
+      ansible.builtin.command:
+        argv:
+          - find
+          - /lib
+          - /lib64
+          - /usr/lib
+          - /usr/lib64
+          - -type
+          - f
+          - -name
+          - '*.so*'
+          - -perm
+          - /022
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_library_file_perms.rc not in [ 0, 1 ]
+      register: discovered_library_file_perms
+
+    - name: "MEDIUM | RHEL-09-232020 | PATCH | RHEL 9 library files must have mode 755 or less permissive."
+      when: discovered_library_file_perms.stdout | length > 0
+      ansible.builtin.file:
+        path: "{{ item }}"
+        mode: 'go-w'
+      loop: "{{ discovered_library_file_perms.stdout_lines }}"
+
+- name: "MEDIUM | RHEL-09-232025 | PATCH | RHEL 9 /var/log directory must have mode 0755 or less permissive."
+  when:
+    - rhel_09_232025
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-232025
+    - CAT2
+    - CCI-001314
+    - SRG-OS-000206-GPOS-00084
+    - SV-257885r1044953_rule
+    - V-257885
+    - NIST800-53R4_SI-11
+  ansible.builtin.file:
+    path: /var/log
+    mode: 'go-w'
+    modification_time: preserve
+    state: directory
+
+- name: "MEDIUM | RHEL-09-232030 | PATCH | RHEL 9 /var/log/messages file must have mode 0640 or less permissive."
+  when:
+    - rhel_09_232030
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-232030
+    - CAT2
+    - CCI-001314
+    - SRG-OS-000206-GPOS-00084
+    - SV-257886r1044955_rule
+    - V-257886
+    - NIST800-53R4_SI-11
+  ansible.builtin.file:
+    path: /var/log/messages
+    mode: 'u-x,g-wx,o-rwx'
+    modification_time: preserve
+    state: file
+
+- name: "MEDIUM | RHEL-09-232035 | PATCH | RHEL 9 audit tools must have a mode of 0755 or less permissive."
+  when: rhel_09_232035
+  tags:
+    - RHEL-09-232035
+    - CAT2
+    - CCI-001493
+    - SRG-OS-000256-GPOS-00097
+    - SV-257887r991557_rule
+    - V-257887
+    - NIST800-53R4_AU-9
+  ansible.builtin.file:
+    path: "{{ item }}"
+    mode: 'go-w'
+    modification_time: preserve
+    owner: root
+  loop: "{{ rhel9stig_audit_bins }}"
+
+- name: "MEDIUM | RHEL-09-232040 | PATCH | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults."
+  when: rhel_09_232040
+  tags:
+    - RHEL-09-232040
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257888r1208771_rule
+    - V-257888
+    - NIST800-53R4_CM-6
+  block:
+    - name: "MEDIUM | RHEL-09-232040 | PATCH | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults. | directories"
+      ansible.builtin.file:
+        path: "/etc/{{ item }}"
+        mode: 'go-w'
+        modification_time: preserve
+        owner: root
+        group: root
+      failed_when: discovered_cron_dirs_exists.state not in ['directory', 'absent']
+      register: discovered_cron_dirs_exists
+      loop:
+        - cron.d
+        - cron.daily
+        - cron.hourly
+        - cron.monthly
+        - cron.weekly
+
+    - name: "MEDIUM | RHEL-09-232040 | PATCH | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults. | files"
+      ansible.builtin.file:
+        path: "/etc/{{ item }}"
+        mode: 'u-x,go-wx'
+        modification_time: preserve
+        owner: root
+        group: root
+      failed_when: discovered_cron_files_exists.state not in ['file', 'absent']
+      register: discovered_cron_files_exists
+      loop:
+        - crontab
+        - cron.allow
+        - cron.deny
+        - cron.d/0hourly
+
+    - name: "MEDIUM | RHEL-09-232040 | AUDIT | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults. | Verify packages"
+      ansible.builtin.command:
+        argv:
+          - rpm
+          - --verify
+          - "{{ item }}"
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_cron_rpm_verify.rc not in [ 0, 1 ]
+      register: discovered_cron_rpm_verify
+      loop: "{{ ['cronie', 'crontabs'] | select('in', ansible_facts.packages) | list }}"
+
+    - name: "MEDIUM | RHEL-09-232040 | PATCH | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults. | Restore packaged owner, group and mode"
+      vars:
+        rhel9stig_cron_rpm_drifted: "{{ discovered_cron_rpm_verify.results | selectattr('stdout', 'search', '(?m)^(?=[SM5DLUGTP.?]{9} )(.M|.{5}U|.{6}G)') | map(attribute='item') | list }}"
+      ansible.builtin.command:
+        argv:
+          - rpm
+          - "{{ item.0 }}"
+          - "{{ item.1 }}"
+      changed_when: true
+      failed_when: discovered_cron_rpm_restore.rc not in [ 0, 1 ]
+      register: discovered_cron_rpm_restore
+      loop: "{{ ['--setugids', '--setperms'] | product(rhel9stig_cron_rpm_drifted) | list }}"
+
+    - name: "MEDIUM | RHEL-09-232040 | AUDIT | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults. | Verify packages after restore"
+      ansible.builtin.command:
+        argv:
+          - rpm
+          - --verify
+          - "{{ item }}"
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_cron_rpm_reverify.rc not in [ 0, 1 ]
+      register: discovered_cron_rpm_reverify
+      loop: "{{ ['cronie', 'crontabs'] | select('in', ansible_facts.packages) | list }}"
+
+    - name: "MEDIUM | RHEL-09-232040 | WARN | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults. | Warn on remaining findings"
+      when: discovered_cron_rpm_reverify.results | map(attribute='stdout_lines') | flatten | reject('match', '^.[.].[.][.][.][.].[.][^ ]* +c ') | list | length > 0
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! rpm --verify cronie crontabs reports the entries below{{ ' (check mode: the owner, group and mode restore did not run)' if ansible_check_mode else ' after the owner, group and mode restore' }}. Review them, or run 'dnf reinstall cronie crontabs'."
+          - "{{ discovered_cron_rpm_reverify.results | map(attribute='stdout_lines') | flatten | reject('match', '^.[.].[.][.][.][.].[.][^ ]* +c ') | list }}"
+
+    - name: "MEDIUM | RHEL-09-232040 | WARN | RHEL 9 permissions of cron configuration files and directories must not be modified from the operating system defaults. | Warn on remaining findings"
+      when: discovered_cron_rpm_reverify.results | map(attribute='stdout_lines') | flatten | reject('match', '^.[.].[.][.][.][.].[.][^ ]* +c ') | list | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-232040"
+
+- name: "MEDIUM | RHEL-09-232045 | PATCH | All RHEL 9 local initialization files must have mode 0740 or less permissive."
+  when:
+    - rhel_09_232045
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-232045
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257889r1184302_rule
+    - V-257889
+    - NIST800-53R4_CM-6
+  block:
+    - name: "MEDIUM | RHEL-09-232045 | AUDIT | All RHEL 9 local initialization files must have mode 0740 or less permissive. | Check for files"
+      ansible.builtin.find:
+        path: ["{{ rhel9stig_home_filesystem }}", /root ]
+        depth: 3
+        file_type: file
+        hidden: true
+        patterns: ".*"
+        recurse: true
+      register: discovered_user_dot_files
+
+    - name: "MEDIUM | RHEL-09-232045 | PATCH | All RHEL 9 local initialization files must have mode 0740 or less permissive. | update permissions"
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        mode: 'g-wx,o-rwx'
+        follow: false
+      loop: "{{ discovered_user_dot_files.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+- name: "MEDIUM | RHEL-09-232050 | PATCH | All RHEL 9 local interactive user home directories must have mode 0750 or less permissive."
+  when:
+    - rhel_09_232050
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-232050
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257890r1184305_rule
+    - V-257890
+    - NIST800-53R4_CM-6
+  block:
+    - name: "MEDIUM | RHEL-09-232050 | AUDIT | All RHEL 9 local interactive user home directories must have mode 0750 or less permissive. | get stat"
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: discovered_home_dir_perms
+      loop: "{{ prelim_interactive_users_home.stdout_lines }}"
+
+    - name: "MEDIUM | RHEL-09-232050 | PATCH | All RHEL 9 local interactive user home directories must have mode 0750 or less permissive. | amend if needed"
+      when: item.stat.path is defined
+      ansible.builtin.file:
+        path: "{{ item.stat.path }}"
+        state: directory
+        mode: 'g-w,o-rwx'
+      loop: "{{ discovered_home_dir_perms.results }}"
+      loop_control:
+        label: "{{ item }}"
+
+    # set default ACLs so the homedir has an effective umask of 0027
+    - name: "MEDIUM | RHEL-09-232050 | PATCH | All RHEL 9 local interactive user home directories must have mode 0750 or less permissive. | Set group ACL"
+      when:
+        - not system_is_container
+        - item.stat.path is defined
+      ansible.posix.acl:
+        path: "{{ item.stat.path }}"
+        default: true
+        etype: group
+        permissions: rx
+        state: present
+      loop: "{{ discovered_home_dir_perms.results }}"
+      loop_control:
+        label: "{{ item }}"
+
+    - name: "MEDIUM | RHEL-09-232050 | PATCH | All RHEL 9 local interactive user home directories must have mode 0750 or less permissive. | Set other ACL"
+      when:
+        - not system_is_container
+        - item.stat.path is defined
+      ansible.posix.acl:
+        path: "{{ item.stat.path }}"
+        default: true
+        etype: other
+        permissions: 0
+        state: present
+      loop: "{{ discovered_home_dir_perms.results }}"
+      loop_control:
+        label: "{{ item }}"
+
+- name: "MEDIUM | RHEL-09-232055 | PATCH | RHEL 9 /etc/group file must have mode 0644 or less permissive to prevent unauthorized access."
+  when: rhel_09_232055
+  tags:
+    - RHEL-09-232055
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257891r991589_rule
+    - V-257891
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/group
+    mode: 'u-x,go-wx'
+
+- name: "MEDIUM | RHEL-09-232060 | PATCH | RHEL 9 /etc/group- file must have mode 0644 or less permissive to prevent unauthorized access."
+  when: rhel_09_232060
+  tags:
+    - RHEL-09-232060
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257892r991589_rule
+    - V-257892
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/group-
+    mode: 'u-x,go-wx'
+  failed_when: discovered_group_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_group_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232065 | PATCH | RHEL 9 /etc/gshadow file must have mode 0000 or less permissive to prevent unauthorized access."
+  when: rhel_09_232065
+  tags:
+    - RHEL-09-232065
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257893r991589_rule
+    - V-257893
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/gshadow
+    mode: 'ugo-rwx'
+  failed_when: discovered_gshadow_file_exists.state not in '[ file, absent ]'
+  register: discovered_gshadow_file_exists
+
+- name: "MEDIUM | RHEL-09-232070 | PATCH | RHEL 9 /etc/gshadow- file must have mode 0000 or less permissive to prevent unauthorized access."
+  when: rhel_09_232070
+  tags:
+    - RHEL-09-232070
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257894r991589_rule
+    - V-257894
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/gshadow-
+    mode: 'ugo-rwx'
+  failed_when: discovered_gshadow_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_gshadow_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232075 | PATCH | RHEL 9 /etc/passwd file must have mode 0644 or less permissive to prevent unauthorized access."
+  when: rhel_09_232075
+  tags:
+    - RHEL-09-232075
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257895r991589_rule
+    - V-257895
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/passwd
+    mode: 'u-x,go-wx'
+
+- name: "MEDIUM | RHEL-09-232080 | PATCH | RHEL 9 /etc/passwd- file must have mode 0644 or less permissive to prevent unauthorized access."
+  when: rhel_09_232080
+  tags:
+    - RHEL-09-232080
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257896r991589_rule
+    - V-257896
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/passwd-
+    mode: 'u-x,go-wx'
+  failed_when: discovered_passwd_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_passwd_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232085 | PATCH | RHEL 9 /etc/shadow- file must have mode 0000 or less permissive to prevent unauthorized access."
+  when: rhel_09_232085
+  tags:
+    - RHEL-09-232085
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257897r991589_rule
+    - V-257897
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/shadow-
+    mode: 'ugo-rwx'
+  failed_when: discovered_shadow_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_shadow_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232090 | PATCH | RHEL 9 /etc/group file must be owned by root."
+  when: rhel_09_232090
+  tags:
+    - RHEL-09-232090
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257898r991589_rule
+    - V-257898
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/group
+    owner: root
+
+- name: "MEDIUM | RHEL-09-232095 | PATCH | RHEL 9 /etc/group file must be group-owned by root."
+  when: rhel_09_232095
+  tags:
+    - RHEL-09-232095
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257899r991589_rule
+    - V-257899
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/group
+    group: root

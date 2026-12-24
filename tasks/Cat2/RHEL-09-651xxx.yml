@@ -21,10 +21,18 @@
       ansible.builtin.package:
         name: aide
         state: present
+      notify: Build_aide_db
       register: discovered_aide_install_result
 
-    - name: "MEDIUM | RHEL-09-651010 | PATCH | RHEL 9 must have the AIDE package installed. | Check DB"
-      ansible.builtin.command: echo "Set Aide DB setup for handler"
+    - name: "MEDIUM | RHEL-09-651010 | AUDIT | RHEL 9 must have the AIDE package installed. | Check for the AIDE database"
+      ansible.builtin.stat:
+        path: "{{ rhel9stig_aide_db_file }}"
+      register: discovered_aide_db_present
+
+    - name: "MEDIUM | RHEL-09-651010 | PATCH | RHEL 9 must have the AIDE package installed. | Initialize a missing AIDE database"
+      when: not discovered_aide_db_present.stat.exists or rhel9stig_aide_db_recreate
+      ansible.builtin.debug:
+        msg: "{{ rhel9stig_aide_db_file }} is missing or a rebuild is forced; the Build_aide_db handler initializes it."
       changed_when: true
       notify: Build_aide_db
 
@@ -51,14 +59,25 @@
     - NIST800-53R4_CM-3
     - NIST800-53R4_SI-6
     - aide
-  ansible.builtin.cron:
-    cron_file: "{{ rhel9stig_aide_cron_file }}"
-    hour: "{{ rhel9stig_aide_cron_hour }}"
-    job: "{{ rhel9stig_aide_cron_job }}"
-    minute: "{{ rhel9stig_aide_cron_minute }}"
-    name: "{{ rhel9stig_aide_cron_name }}"
-    state: present
-    user: root
+  block:
+    - name: "MEDIUM | RHEL-09-651015 | PATCH | RHEL 9 must routinely check the baseline configuration for unauthorized changes and notify the system administrator when anomalies in the operation of any security functions are discovered. | Remove the entry from /etc/cron.daily"
+      when: rhel9stig_aide_cron_file != '/etc/cron.daily/aide'
+      ansible.builtin.cron:
+        cron_file: /etc/cron.daily/aide
+        name: "{{ rhel9stig_aide_cron_name }}"
+        user: root
+        state: absent
+
+    - name: "MEDIUM | RHEL-09-651015 | PATCH | RHEL 9 must routinely check the baseline configuration for unauthorized changes and notify the system administrator when anomalies in the operation of any security functions are discovered. | Schedule the check"
+      ansible.builtin.cron:
+        cron_file: "{{ rhel9stig_aide_cron_file }}"
+        day: "{{ rhel9stig_aide_cron_day }}"
+        hour: "{{ rhel9stig_aide_cron_hour }}"
+        job: "{{ rhel9stig_aide_cron_job }}"
+        minute: "{{ rhel9stig_aide_cron_minute }}"
+        name: "{{ rhel9stig_aide_cron_name }}"
+        state: present
+        user: root
 
 - name: "MEDIUM | AIDE Pre-Requisite | Set discovered_aide_version fact"
   when:

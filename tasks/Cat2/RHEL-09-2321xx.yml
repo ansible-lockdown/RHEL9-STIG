@@ -1,0 +1,360 @@
+---
+
+- name: "MEDIUM | RHEL-09-232100 | PATCH | RHEL 9 /etc/group- file must be owned by root."
+  when: rhel_09_232100
+  tags:
+    - RHEL-09-232100
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257900r991589_rule
+    - V-257900
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/group-
+    owner: root
+  failed_when: discovered_group_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_group_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232103 | PATCH | RHEL 9 /etc/audit/ must be owned by root."
+  when: rhel_09_232103
+  tags:
+    - RHEL-09-232103
+    - CAT2
+    - CCI-000162
+    - SRG-OS-000080-GPOS-00048
+    - SV-270175r1137691_rule
+    - V-270175
+    - NIST800-53R4_AU-9
+  ansible.builtin.file:
+    path: /etc/audit
+    owner: root
+
+- name: "MEDIUM | RHEL-09-232104 | PATCH | RHEL 9 /etc/audit/ must be group-owned by root."
+  when: rhel_09_232104
+  tags:
+    - RHEL-09-232104
+    - CAT2
+    - CCI-000162
+    - SRG-OS-000080-GPOS-00048
+    - SV-270176r1137691_rule
+    - V-270176
+    - NIST800-53R4_AU-9
+  ansible.builtin.file:
+    path: /etc/audit
+    group: root
+
+- name: "MEDIUM | RHEL-09-232105 | PATCH | RHEL 9 /etc/group- file must be group-owned by root."
+  when: rhel_09_232105
+  tags:
+    - RHEL-09-232105
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257901r991589_rule
+    - V-257901
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/group-
+    group: root
+  failed_when: discovered_group_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_group_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232110 | PATCH | RHEL 9 /etc/gshadow file must be owned by root."
+  when: rhel_09_232110
+  tags:
+    - RHEL-09-232110
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257902r991589_rule
+    - V-257902
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/gshadow
+    owner: root
+  failed_when: discovered_gshadow_file_exists.state not in '[ file, absent ]'
+  register: discovered_gshadow_file_exists
+
+- name: "MEDIUM | RHEL-09-232115 | PATCH | RHEL 9 /etc/gshadow file must be group-owned by root."
+  when: rhel_09_232115
+  tags:
+    - RHEL-09-232115
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257903r991589_rule
+    - V-257903
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/gshadow
+    group: root
+  failed_when: discovered_gshadow_file_exists.state not in '[ file, absent ]'
+  register: discovered_gshadow_file_exists
+
+- name: "MEDIUM | RHEL-09-232120 | PATCH | RHEL 9 /etc/gshadow- file must be owned by root."
+  when: rhel_09_232120
+  tags:
+    - RHEL-09-232120
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257904r991589_rule
+    - V-257904
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/gshadow-
+    owner: root
+  failed_when: discovered_gshadow_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_gshadow_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232125 | PATCH | RHEL 9 /etc/gshadow- file must be group-owned by root."
+  when: rhel_09_232125
+  tags:
+    - RHEL-09-232125
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257905r991589_rule
+    - V-257905
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/gshadow-
+    group: root
+  failed_when: discovered_gshadow_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_gshadow_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232130 | PATCH | RHEL 9 /etc/passwd file must be owned by root."
+  when: rhel_09_232130
+  tags:
+    - RHEL-09-232130
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257906r991589_rule
+    - V-257906
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/passwd
+    owner: root
+
+- name: "MEDIUM | RHEL-09-232135 | PATCH | RHEL 9 /etc/passwd file must be group-owned by root."
+  when: rhel_09_232135
+  tags:
+    - RHEL-09-232135
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257907r991589_rule
+    - V-257907
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/passwd
+    group: root
+
+- name: "MEDIUM | RHEL-09-232140 | PATCH | RHEL 9 /etc/passwd- file must be owned by root."
+  when: rhel_09_232140
+  tags:
+    - RHEL-09-232140
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257908r991589_rule
+    - V-257908
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/passwd-
+    owner: root
+  failed_when: discovered_passwd_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_passwd_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232145 | PATCH | RHEL 9 /etc/passwd- file must be group-owned by root."
+  when: rhel_09_232145
+  tags:
+    - RHEL-09-232145
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257909r991589_rule
+    - V-257909
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/passwd-
+    group: root
+  failed_when: discovered_passwd_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_passwd_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232150 | PATCH | RHEL 9 /etc/shadow file must be owned by root."
+  when: rhel_09_232150
+  tags:
+    - RHEL-09-232150
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257910r991589_rule
+    - V-257910
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/shadow
+    owner: root
+
+- name: "MEDIUM | RHEL-09-232155 | PATCH | RHEL 9 /etc/shadow file must be group-owned by root."
+  when: rhel_09_232155
+  tags:
+    - RHEL-09-232155
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257911r991589_rule
+    - V-257911
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/shadow
+    group: root
+
+- name: "MEDIUM | RHEL-09-232160 | PATCH | RHEL 9 /etc/shadow- file must be owned by root."
+  when: rhel_09_232160
+  tags:
+    - RHEL-09-232160
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257912r991589_rule
+    - V-257912
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/shadow-
+    owner: root
+  failed_when: discovered_shadow_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_shadow_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232165 | PATCH | RHEL 9 /etc/shadow- file must be group-owned by root."
+  when: rhel_09_232165
+  tags:
+    - RHEL-09-232165
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-257913r991589_rule
+    - V-257913
+    - NIST800-53R4_CM-6
+  ansible.builtin.file:
+    path: /etc/shadow-
+    group: root
+  failed_when: discovered_shadow_hyphen_exists.state not in '[ file, absent ]'
+  register: discovered_shadow_hyphen_exists
+
+- name: "MEDIUM | RHEL-09-232170 | PATCH | RHEL 9 /var/log directory must be owned by root."
+  when: rhel_09_232170
+  tags:
+    - RHEL-09-232170
+    - CAT2
+    - CCI-001314
+    - SRG-OS-000206-GPOS-00084
+    - SV-257914r1044969_rule
+    - V-257914
+    - NIST800-53R4_SI-11
+  ansible.builtin.file:
+    path: /var/log
+    owner: root
+    state: directory
+    mode: 'o-w'
+
+- name: "MEDIUM | RHEL-09-232175 | PATCH | RHEL 9 /var/log directory must be group-owned by root."
+  when: rhel_09_232175
+  tags:
+    - RHEL-09-232175
+    - CAT2
+    - CCI-001314
+    - SRG-OS-000206-GPOS-00084
+    - SV-257915r1044971_rule
+    - V-257915
+    - NIST800-53R4_SI-11
+  ansible.builtin.file:
+    path: /var/log
+    group: root
+    state: directory
+    mode: 'o-w'
+
+- name: "MEDIUM | RHEL-09-232180 | PATCH | RHEL 9 /var/log/messages file must be owned by root."
+  when: rhel_09_232180
+  tags:
+    - RHEL-09-232180
+    - CAT2
+    - CCI-001314
+    - SRG-OS-000206-GPOS-00084
+    - SV-257916r1101916_rule
+    - V-257916
+    - NIST800-53R4_SI-11
+  ansible.builtin.file:
+    path: /var/log/messages
+    owner: root
+
+- name: "MEDIUM | RHEL-09-232185 | PATCH | RHEL 9 /var/log/messages file must be group-owned by root."
+  when: rhel_09_232185
+  tags:
+    - RHEL-09-232185
+    - CAT2
+    - CCI-001314
+    - SRG-OS-000206-GPOS-00084
+    - SV-257917r1101914_rule
+    - V-257917
+    - NIST800-53R4_SI-11
+  ansible.builtin.file:
+    path: /var/log/messages
+    group: root
+
+- name: "MEDIUM | RHEL-09-232190 | PATCH | RHEL 9 system commands must be owned by root."
+  when: rhel_09_232190
+  tags:
+    - RHEL-09-232190
+    - CAT2
+    - CCI-001499
+    - SRG-OS-000259-GPOS-00100
+    - SV-257918r1044977_rule
+    - V-257918
+    - NIST800-53R4_CM-5
+  block:
+    - name: "MEDIUM | RHEL-09-232190 | AUDIT | RHEL 9 system commands must be owned by root."
+      ansible.builtin.command: find -L /bin /sbin /usr/bin /usr/sbin /usr/libexec /usr/local/bin /usr/local/sbin ! -user root -exec ls {} \;
+      changed_when: false
+      failed_when: discovered_sys_commands_owner.rc not in [ 0, 1 ]
+      register: discovered_sys_commands_owner
+
+    - name: "MEDIUM | RHEL-09-232190 | PATCH | RHEL 9 system commands must be owned by root."
+      when: discovered_sys_commands_owner.stdout | length > 0
+      ansible.builtin.file:
+        path: "{{ item }}"
+        owner: root
+      loop: "{{ discovered_sys_commands_owner.stdout_lines }}"
+
+- name: "MEDIUM | RHEL-09-232195 | AUDIT | RHEL 9 system commands must be group-owned by root or a system account."
+  when: rhel_09_232195
+  tags:
+    - RHEL-09-232195
+    - CAT2
+    - CCI-001499
+    - SRG-OS-000259-GPOS-00100
+    - SV-257919r1044979_rule
+    - V-257919
+    - NIST800-53R4_CM-5
+  block:
+    - name: "MEDIUM | RHEL-09-232195 | AUDIT | RHEL 9 system commands must be group-owned by root or a system account."
+      ansible.builtin.command: find -L /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin ! \( -group root -o -group tty \) -exec ls {} \;
+      changed_when: false
+      failed_when: discovered_sys_commands_group.rc not in [ 0, 1 ]
+      register: discovered_sys_commands_group
+
+    - name: "MEDIUM | RHEL-09-232195 | WARN | RHEL 9 system commands must be group-owned by root or a system account."
+      when: discovered_sys_commands_group.stdout | length > 0
+      ansible.builtin.debug:
+        msg: |
+            "Warning!! Please validate group ownership of the following system commands
+             {{ discovered_sys_commands_group.stdout_lines }}"
+
+    - name: "MEDIUM | RHEL-09-232195 | WARN | RHEL 9 system commands must be group-owned by root or a system account."
+      when: discovered_sys_commands_group.stdout | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-232195"

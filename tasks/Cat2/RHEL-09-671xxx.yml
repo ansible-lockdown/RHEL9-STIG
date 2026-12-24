@@ -63,16 +63,15 @@
       ansible.builtin.command: grep "password.*pam_unix.so" {{ rhel9stig_pam_confd_dir }}/password-auth
       changed_when: false
       failed_when: discovered_fips_auth_status.rc not in [ 0, 1 ]
+      check_mode: false
       register: discovered_fips_auth_status
 
     - name: "MEDIUM | RHEL-09-671025 | PATCH | RHEL 9 pam_unix.so module must be configured in the password-auth file to use a FIPS 140-3 approved cryptographic hashing algorithm for system authentication."
       when: discovered_fips_auth_status.stdout | length == 0
       ansible.builtin.lineinfile:
         path: "{{ rhel9stig_pam_confd_dir }}/password-auth"
-        regexp: '^(password\s+)(sufficient)(\s+pam_pwquality.so.*)\ssha512\d(.*)'
-        line: '\1required\3 sha512"\4'
-        insertafter: '^password'
-        backrefs: true
+        line: 'password    sufficient    pam_unix.so sha512 shadow use_authtok'
+        insertbefore: '^password\s+required\s+pam_deny\.so'
 
     - name: "MEDIUM | RHEL-09-671025 | PATCH | RHEL 9 pam_unix.so module must be configured in the password-auth file to use a FIPS 140-3 approved cryptographic hashing algorithm for system authentication."
       when:
