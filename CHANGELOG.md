@@ -175,19 +175,20 @@
 - **RHEL-09-611080 never changed an account and warned on every host.** The patch task tested `item
   in prelim_interactive_users`, the keys of a registered result, so it skipped every account, and
   discovery counted system accounts, which RHEL 9 ships with a minimum of 0. The control now acts on
-  interactive accounts only, as the check text excludes system accounts, sets them with `passwd -n
-  1`, and its discovery also runs in check mode. On Rocky 9 the new task set interactive accounts to
-  1, left system accounts alone, raised no warning on a clean host, and the audit went from FAIL to
-  PASS (addresses ansible-lockdown/RHEL9-STIG#248; thank you @karlg100)
+  interactive accounts and root, skips system accounts as the check text does, sets the minimum with
+  the `user` module, and its discovery also runs in check mode. On Rocky 9 the new task set
+  interactive accounts to 1, left system accounts alone, raised no warning on a clean host, and the
+  audit went from FAIL to PASS (addresses ansible-lockdown/RHEL9-STIG#248; thank you @karlg100)
 
 - **RHEL-09-411010 raised a stricter `PASS_MAX_DAYS` to 60, and RHEL-09-411015 skipped accounts
   whose maximum was empty, -1 or 0.** RHEL-09-411010 now keeps an active value from 1 to
   `rhel9stig_pass_max_days` and writes 60 only when the setting is missing, 0, negative, not a
   number or above it. RHEL-09-411015 now also selects accounts with a maximum of 0 or below or
-  empty, as the check text's second command does, and no longer skips locked accounts; it still
-  skips root and accounts outside `UID_MIN` to `UID_MAX`. On Rocky 9 the new role kept 30, set the
-  empty, -1, 0, 99999 and locked accounts to 60, changed nothing on a second run, and both audits
-  passed (addresses ansible-lockdown/RHEL9-STIG#254; thank you @karlg100)
+  empty, as the check text's second command does, and no longer skips locked accounts; it now covers
+  root, and still skips the connecting user and accounts outside `UID_MIN` to `UID_MAX`. On Rocky 9
+  the new role kept 30, set the empty, -1, 0, 99999 and locked accounts to 60, changed nothing on a
+  second run, and both audits passed (addresses ansible-lockdown/RHEL9-STIG#254; thank you
+  @karlg100)
 
 - **The password quality controls missed compact and absent settings, and lowered stricter ones.**
   RHEL-09-611065, RHEL-09-611070, RHEL-09-611100, RHEL-09-611105, RHEL-09-611110 and RHEL-09-611115
