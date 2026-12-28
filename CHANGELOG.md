@@ -483,6 +483,15 @@
   rather than its path. On Rocky 9 a non-executable 0666 file under `/usr/libexec` became 0644
   instead of 0744, and `tmout.sh` 0644 instead of 0755
 
+- **RHEL-09-671020 and RHEL-09-252045 never ran.** Both were gated on a package named `ipsec`,
+  but no such package exists in the Rocky 9 repositories: IPsec on RHEL 9 is the `libreswan`
+  package. They now gate on `libreswan`, and RHEL-09-252045 checks the service with `systemctl
+  is-active`, as the V2R10 line does. On Rocky 9 with libreswan installed and the crypto-policy
+  `include` commented out of `/etc/ipsec.conf`, the old tasks were skipped and left it commented.
+  The new RHEL-09-671020 restored the line, RHEL-09-252045 ran its check (no warning with ipsec
+  stopped and no tunnel, a warning naming the tunnel with ipsec running and a tunnel configured),
+  and a second run changed nothing
+
 ## Based on STIG V2R9 - 2026 October - Community updates
 
 - **the molecule workflow now gates on idempotence.** It previously ran

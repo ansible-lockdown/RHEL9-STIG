@@ -119,7 +119,7 @@
 - name: "MEDIUM | RHEL-09-252045 | AUDIT | RHEL 9 must not have unauthorized IP tunnels configured."
   when:
     - rhel_09_252045
-    - "'ipsec' in ansible_facts.packages"
+    - "'libreswan' in ansible_facts.packages"
   tags:
     - RHEL-09-252045
     - CAT2
@@ -132,7 +132,7 @@
     - name: "MEDIUM | RHEL-09-252045 | AUDIT | RHEL 9 must not have unauthorized IP tunnels configured. | check ipsec connections"
       ansible.builtin.shell: |
         set -o pipefail
-        systemctl status ipsec | grep ": active" > /dev/null && grep -rni conn /etc/ipsec.conf /etc/ipsec.d/
+        if systemctl is-active --quiet ipsec; then grep -rni conn /etc/ipsec.conf /etc/ipsec.d/; fi
       args:
         executable: "{{ rhel9stig_shell_executable }}"
       changed_when: false

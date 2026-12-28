@@ -96,7 +96,7 @@
 - name: "HIGH | RHEL-09-671020 | PATCH | RHEL 9 IP tunnels must use FIPS 140-3 approved cryptographic algorithms."
   when:
     - rhel_09_671020
-    - "'ipsec' in ansible_facts.packages"
+    - "'libreswan' in ansible_facts.packages"
   tags:
     - RHEL-09-671020
     - CAT1
