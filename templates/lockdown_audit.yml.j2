@@ -620,9 +620,6 @@ rhel9stig_dns_servers:
 {% endfor %}
 {% endif %}
 
-# Mail
-rhel9stig_postfix_client_conf: {{ rhel9stig_postfix_client_conf }}
-
 ## SSHD
 rhel9stig_sshd_config_file: {{ rhel9stig_sshd_config_file }}
 rhel9stig_ssh_required: {{ rhel9stig_sshd_required }}
@@ -654,16 +651,16 @@ rhel9stig_sshd_config:
   x11uselocal: {{ rhel9stig_sshd_config_x11uselocal }}
 
 ##27XXXX GUI Settings
-{% if prelim_dconf_db.files is defined %}
+{% if prelim_dconf_locald_files.files is defined %}
 rhel9stig_dconf_locald_files:
-{% for file in prelim_dconf_db.files %}
+{% for file in prelim_dconf_locald_files.files %}
 - {{ file.path }}
 {% endfor %}
 {% endif %}
 
 {% if rhel9stig_gui %}
 {% if prelim_dconf_db is defined %}
-rhel9stig_dconf_db: {{ prelim_dconf_db.stdout }}
+rhel9stig_dconf_db: {{ prelim_dconf_db.stdout_lines | default([]) | first | default('local') }}.d
 {% endif %}
 {% endif %}
 
@@ -698,13 +695,6 @@ rhel9stig_smartcard_reader: {{ rhel9stig_smartcard_reader }}
 
 ### Aide
 rhel9stig_use_aide: {{ rhel9stig_use_aide }}
-rhel9stig_aide_cron_file: {{ rhel9stig_aide_cron_file }}  # NOTE the path may change if not running daily
-rhel9stig_aide_cron:
-  day: "{{ rhel9stig_aide_cron_day }}"
-  hour: "{{ rhel9stig_aide_cron_hour }}"
-  minute: "{{ rhel9stig_aide_cron_minute }}"
-  job: '{{ rhel9stig_aide_cron_job }}'
-  name: "{{ rhel9stig_aide_cron_name }}"
 
 ### Rsyslog
 # Set the following to true if the server accepts incoming syslog data using rsyslog

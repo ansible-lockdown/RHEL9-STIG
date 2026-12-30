@@ -156,6 +156,7 @@
     - V-258153
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^\s*disk_error_action
@@ -174,6 +175,7 @@
     - V-258154
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^\s*disk_full_action
@@ -230,6 +232,7 @@
     - V-258156
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*space_left\s*=
@@ -249,6 +252,7 @@
     - V-258157
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(?#)\s*space_left_action\s*=
@@ -267,6 +271,7 @@
     - V-258158
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*admin_space_left\s*=
@@ -286,6 +291,7 @@
     - V-258159
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*admin_space_left_action\s*
@@ -304,6 +310,7 @@
     - V-258160
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*max_log_file_action
@@ -323,6 +330,7 @@
     - NIST800-53R4_AU-3
     - NIST800-53R4_AU-4
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*name_format
@@ -341,6 +349,7 @@
     - V-258162
     - NIST800-53R4_AU-4
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*overflow_action
@@ -363,6 +372,7 @@
     - NIST800-53R4_AU-4
     - NIST800-53R4_AU-5
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*action_mail_acct\s*=
@@ -382,6 +392,7 @@
     - V-258164
     - NIST800-53R4_AU-12
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*local_events\s*=
@@ -407,6 +418,7 @@
     - auditd
   block:
     - name: "MEDIUM | RHEL-09-653080 | PATCH | RHEL 9 audit logs must be group-owned by root or by a restricted logging group to prevent unauthorized read access.| set logfile_group"
+      notify: Restart_auditd
       ansible.builtin.lineinfile:
         path: /etc/audit/auditd.conf
         regexp: ^(#|)\s*log_group
@@ -489,6 +501,7 @@
     - V-258168
     - NIST800-53R4_AU-6
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*freq\s*=
@@ -511,6 +524,7 @@
     - NIST800-53R4_AU-3
     - NIST800-53R4_CM-6
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*log_format\s*=
@@ -529,6 +543,7 @@
     - V-258170
     - NIST800-53R4_CM-6
     - auditd
+  notify: Restart_auditd
   ansible.builtin.lineinfile:
     path: /etc/audit/auditd.conf
     regexp: ^(#|)\s*write_logs

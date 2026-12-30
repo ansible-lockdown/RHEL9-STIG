@@ -429,7 +429,7 @@ rhel_09_231200: true
 rhel9stig_home_filesystem: '/home'
 
 ## ================================================================================================
-## tasks/Cat2/RHEL-09-232xxx.yml - File and directory permissions and ownership
+## tasks/Cat2/RHEL-09-2320xx.yml - File and directory permissions
 ## ================================================================================================
 # Rule toggles
 rhel_09_232010: true
@@ -450,6 +450,11 @@ rhel_09_232080: true
 rhel_09_232085: true
 rhel_09_232090: true
 rhel_09_232095: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-2321xx.yml - File and directory permissions
+## ================================================================================================
+# Rule toggles
 rhel_09_232100: true
 rhel_09_232103: true
 rhel_09_232104: true
@@ -472,6 +477,11 @@ rhel_09_232180: true
 rhel_09_232185: true
 rhel_09_232190: true
 rhel_09_232195: true
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-2322xx.yml - File and directory ownership and permissions
+## ================================================================================================
+# Rule toggles
 rhel_09_232200: true
 rhel_09_232205: true
 rhel_09_232210: true
@@ -606,6 +616,13 @@ rhel_09_254025: true
 rhel_09_254030: true
 rhel_09_254035: true
 rhel_09_254040: true
+
+# Settings used by this file
+
+# Set false if the host does not use IPv6, so the IPv6 kernel parameter controls
+# (RHEL-09-254010 to RHEL-09-254040) are skipped. With false, the role warns when IPv6 is
+# enabled on the host.
+rhel9stig_system_uses_ipv6: true
 
 ## ================================================================================================
 ## tasks/Cat2/RHEL-09-255xxx.yml - SSH server and client
@@ -871,7 +888,7 @@ rhel9stig_fapolicy_white_list:
   - 'allow perm=any trust=1 : dir=/tmp/ansible/'
 
 ## ================================================================================================
-## tasks/Cat2/RHEL-09-611xxx.yml - PAM, password quality and sudo authentication
+## tasks/Cat2/RHEL-09-6110xx.yml - PAM and password quality
 ## ================================================================================================
 # Rule toggles
 rhel_09_611010: true
@@ -888,6 +905,35 @@ rhel_09_611075: true
 rhel_09_611080: true
 rhel_09_611085: true
 rhel_09_611090: true
+
+# Settings used by this file
+
+# Minimum password lifetime in days. 1 or more.
+rhel9stig_pass_min_days: 1
+
+# Minimum password length. 15 or more.
+rhel9stig_pass_minlen: '15'
+
+# pam_pwquality retry: attempts before the password change fails. Between 1 and 3.
+rhel9stig_pam_retry: '3'  # must be set between 1-3, anything else is a failure
+
+# Hashing rounds for pam_unix password hashes. 100000 or more.
+rhel9stig_pam_rounds: '100000'
+
+# pwquality.conf settings. Negative credits require at least that many characters of the class:
+# dcredit digits, lcredit lower case.
+rhel9stig_pwquality_dcredit: -1
+rhel9stig_pwquality_lcredit: -1
+
+# Accounts whose NOPASSWD sudo rules are left in place, for example cloud image users.
+rhel9stig_sudoers_exclude_nopasswd_list:
+  - ec2-user
+  - vagrant
+
+## ================================================================================================
+## tasks/Cat2/RHEL-09-6111xx.yml - Password quality, PAM, sudo authentication and SSSD
+## ================================================================================================
+# Rule toggles
 rhel_09_611100: true
 rhel_09_611105: true
 rhel_09_611110: true
@@ -911,22 +957,8 @@ rhel_09_611200: true
 
 # Settings used by this file
 
-# Minimum password lifetime in days. 1 or more.
-rhel9stig_pass_min_days: 1
-
-# Minimum password length. 15 or more.
-rhel9stig_pass_minlen: '15'
-
-# pam_pwquality retry: attempts before the password change fails. Between 1 and 3.
-rhel9stig_pam_retry: '3'  # must be set between 1-3, anything else is a failure
-
-# Hashing rounds for pam_unix password hashes. 100000 or more.
-rhel9stig_pam_rounds: '100000'
-
 # pwquality.conf settings. Negative credits require at least that many characters of the class:
-# dcredit digits, lcredit lower case, ocredit special, ucredit upper case.
-rhel9stig_pwquality_dcredit: -1
-rhel9stig_pwquality_lcredit: -1
+# ocredit special, ucredit upper case.
 rhel9stig_pwquality_ocredit: -1
 rhel9stig_pwquality_ucredit: -1
 
@@ -944,11 +976,6 @@ rhel9stig_pwquality_maxrepeat: 3
 
 # minclass: character classes required. 4.
 rhel9stig_pwquality_minclass: 4
-
-# Accounts whose NOPASSWD sudo rules are left in place, for example cloud image users.
-rhel9stig_sudoers_exclude_nopasswd_list:
-  - ec2-user
-  - vagrant
 
 # Set true if a smart card reader is used, so the pcscd socket and smart card packages are managed.
 rhel9stig_smartcard_reader: false
@@ -993,10 +1020,7 @@ rhel_09_651025: true
 # before enabling on a production host.
 rhel9stig_use_aide: true
 
-# Rebuild the AIDE database when it is older than this (for example 1w, 1d, 1h).
-rhel9stig_aide_db_file_age: 1w
-
-# Force a new AIDE database even if the current one is not that old.
+# Force a new AIDE database even though one already exists.
 rhel9stig_aide_db_recreate: false
 
 # AIDE database written by a new scan.
@@ -1005,8 +1029,9 @@ rhel9stig_aide_db_new_file: /var/lib/aide/aide.db.new.gz
 # Active AIDE database.
 rhel9stig_aide_db_file: /var/lib/aide/aide.db.gz
 
-# Scheduled AIDE check. The cron file path depends on the schedule.
-rhel9stig_aide_cron_file: /etc/cron.daily/aide  # NOTE the path may change if not running daily
+# Scheduled AIDE check, written in crontab format. /etc/cron.daily only runs executable scripts,
+# so a crontab entry belongs in /etc/cron.d.
+rhel9stig_aide_cron_file: /etc/cron.d/aide
 rhel9stig_aide_cron_day: '*'
 rhel9stig_aide_cron_hour: '4'
 rhel9stig_aide_cron_minute: '30'

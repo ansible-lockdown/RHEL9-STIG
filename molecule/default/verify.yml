@@ -86,7 +86,7 @@
       ansible.builtin.assert:
         quiet: true
         that:
-          - verify_audit_modes.stdout_lines | reject('match', '^[0-6]00$') | list | length == 0
+          - verify_audit_modes.stdout_lines | reject('match', '^(0|[0246]00)$') | list | length == 0
         fail_msg: "An audit config file is more permissive than 0600: {{ verify_audit_modes.stdout_lines | default([]) }}"
       when:
         - "'# RHEL9-STIG rule' in verify_audit_rules_text"
@@ -127,6 +127,6 @@
       ansible.builtin.assert:
         quiet: true
         that:
-          - verify_ssh_key_modes.stdout_lines | reject('match', '^[0-6]00$') | list | length == 0
+          - verify_ssh_key_modes.stdout_lines | reject('match', '^(0|[0246]00)$') | list | length == 0
         fail_msg: "An SSH private host key is more permissive than 0600: {{ verify_ssh_key_modes.stdout_lines }}"
       when: verify_ssh_key_modes.rc == 0 and verify_ssh_key_modes.stdout | length > 0

@@ -10,10 +10,20 @@
     - SV-258041r1038967_rule
     - V-258041
     - NIST800-53R4_IA-5
-  ansible.builtin.lineinfile:
-    path: /etc/login.defs
-    regexp: '^PASS_MAX_DAYS'
-    line: "PASS_MAX_DAYS {{ rhel9stig_pass_max_days }}"
+  block:
+    - name: "MEDIUM | RHEL-09-411010 | AUDIT | RHEL 9 user account passwords for new users or password changes must have a 60-day maximum password lifetime restriction in /etc/login.defs. | Read login.defs"
+      ansible.builtin.slurp:
+        src: /etc/login.defs
+      register: discovered_login_defs
+
+    - name: "MEDIUM | RHEL-09-411010 | PATCH | RHEL 9 user account passwords for new users or password changes must have a 60-day maximum password lifetime restriction in /etc/login.defs. | Set PASS_MAX_DAYS"
+      vars:
+        discovered_pass_max_days: "{{ (discovered_login_defs.content | b64decode | regex_findall('(?m)^[ \\t]*PASS_MAX_DAYS[ \\t]+([^ \\t\\n#]+)') | last) | default('', true) }}"
+      when: not (discovered_pass_max_days is match('^[0-9]+$') and 1 <= discovered_pass_max_days | int <= rhel9stig_pass_max_days | int)
+      ansible.builtin.lineinfile:
+        path: /etc/login.defs
+        regexp: '^\s*PASS_MAX_DAYS\s'
+        line: "PASS_MAX_DAYS {{ rhel9stig_pass_max_days }}"
 
 - name: "MEDIUM | RHEL-09-411015 | PATCH | RHEL 9 user account passwords must have a 60-day maximum password lifetime restriction."
   when: rhel_09_411015
@@ -27,7 +37,7 @@
     - NIST800-53R4_IA-5
   block:
     - name: "MEDIUM | RHEL-09-411015 | AUDIT | RHEL 9 user account passwords must have a 60-day maximum password lifetime restriction."
-      ansible.builtin.command: "awk -F: '$1 !~ /^root$/ && $2 !~ /^[!*]/ && $5 > {{ rhel9stig_pass_max_days }} {print $1}' /etc/shadow"
+      ansible.builtin.command: "awk -F: 'NR == FNR {uid[$1] = $3; next} ($1 in uid) && ($1 == \"root\" || (uid[$1] >= {{ min_int_uid }} && uid[$1] <= {{ max_int_uid }})) && ($5 == \"\" || $5 <= 0 || $5 > {{ rhel9stig_pass_max_days }}) {print $1}' /etc/passwd /etc/shadow"
       changed_when: false
       check_mode: false
       failed_when: discovered_users_passwd_max.rc not in [ 0, 1 ]
@@ -40,8 +50,9 @@
         - discovered_users_passwd_max is defined
         - discovered_users_passwd_max.stdout | length > 0
         - item != rhel9stig_playbook_user
-      ansible.builtin.command: "passwd -x {{ rhel9stig_pass_max_days }} {{ item }}"
-      changed_when: true
+      ansible.builtin.user:
+        name: "{{ item }}"
+        password_expire_max: "{{ rhel9stig_pass_max_days }}"
       loop: "{{ discovered_users_passwd_max.stdout_lines }}"
 
     - name: "MEDIUM | RHEL-09-411015 | WARN | RHEL 9 user account passwords must have a 60-day maximum password lifetime restriction."
@@ -261,24 +272,20 @@
     - V-258049
     - NIST800-53R4_IA-4
   block:
-    - name: "MEDIUM | RHEL-09-411050 | AUDIT | RHEL 9 must disable account identifiers (individuals, groups, roles, and devices) after 35 days of inactivity."
-      ansible.builtin.shell: |
-        set -o pipefail
-        grep -i inactive /etc/default/useradd | cut -f2 -d=
-      args:
-        executable: "{{ rhel9stig_shell_executable }}"
-      changed_when: false
-      failed_when: discovered_inactive_user_setting.rc not in [ 0, 1 ]
-      check_mode: false
-      register: discovered_inactive_user_setting
+    - name: "MEDIUM | RHEL-09-411050 | AUDIT | RHEL 9 must disable account identifiers (individuals, groups, roles, and devices) after 35 days of inactivity. | Read useradd defaults"
+      ansible.builtin.slurp:
+        src: /etc/default/useradd
+      failed_when: false
+      register: discovered_useradd_defaults
 
     - name: "MEDIUM | RHEL-09-411050 | PATCH | RHEL 9 must disable account identifiers (individuals, groups, roles, and devices) after 35 days of inactivity."
-      when:
-        - discovered_inactive_user_setting is defined
-        - "'-1' in discovered_inactive_user_setting.stdout"
-        - "rhel9stig_user_inactive_days not in discovered_inactive_user_setting.stdout"
-      ansible.builtin.command: "useradd -D -f {{ rhel9stig_user_inactive_days }}"
-      changed_when: true
+      vars:
+        discovered_inactive_value: "{{ (discovered_useradd_defaults.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*INACTIVE[ \\t]*=[ \\t]*([^ \\t\\n#]*)') | last) | default('', true) }}"
+      when: not (discovered_inactive_value is match('^[0-9]+$') and discovered_inactive_value | int <= rhel9stig_user_inactive_days | int)
+      ansible.builtin.lineinfile:
+        path: /etc/default/useradd
+        regexp: '^\s*INACTIVE\s*='
+        line: "INACTIVE={{ rhel9stig_user_inactive_days }}"
 
 - name: "MEDIUM | RHEL-09-411055 | PATCH | Executable search paths within the initialization files of all local interactive RHEL 9 users must only contain paths that resolve to the system default or the users home directory."
   when: rhel_09_411055
@@ -567,24 +574,22 @@
     - V-258061
     - NIST800-53R4_IA-2
   block:
-    - name: "MEDIUM | RHEL-09-411110 | AUDIT | RHEL 9 groups must have unique Group ID (GID)."
-      ansible.builtin.shell: |
-        set -o pipefail
-        getent passwd | cut -d: -f1 | sort -n | uniq -d
-      args:
-        executable: "{{ rhel9stig_shell_executable }}"
-      changed_when: false
-      failed_when: discovered_dup_group_check.rc not in [ 0, 1 ]
-      check_mode: false
-      register: discovered_dup_group_check
+    - name: "MEDIUM | RHEL-09-411110 | AUDIT | RHEL 9 groups must have unique Group ID (GID). | Read groups"
+      ansible.builtin.getent:
+        database: group
+        service: files
+
+    - name: "MEDIUM | RHEL-09-411110 | AUDIT | RHEL 9 groups must have unique Group ID (GID). | List duplicate GIDs"
+      ansible.builtin.set_fact:
+        discovered_dup_gids: "{{ ansible_facts.getent_group | dict2items | map(attribute='value.1') | community.general.counter | dict2items | selectattr('value', 'gt', 1) | map(attribute='key') | list }}"
 
     - name: "MEDIUM | RHEL-09-411110 | WARN | RHEL 9 groups must have unique Group ID (GID). | Warning"
-      when: discovered_dup_group_check.stdout | length > 0
+      when: discovered_dup_gids | length > 0
       ansible.builtin.debug:
-        msg: "Warning!! The following group names are duplicates: {{ discovered_dup_group_check.stdout_lines }}"
+        msg: "Warning!! These GIDs are shared by more than one group: {{ discovered_dup_gids }} (groups: {{ ansible_facts.getent_group | dict2items | selectattr('value.1', 'in', discovered_dup_gids) | map(attribute='key') | list }})"
 
     - name: "MEDIUM | RHEL-09-411110 | WARN | RHEL 9 groups must have unique Group ID (GID). | Warning count"
-      when: discovered_dup_group_check.stdout | length > 0
+      when: discovered_dup_gids | length > 0
       ansible.builtin.import_tasks:
         file: warning_facts.yml
       vars:
