@@ -84,11 +84,9 @@
     - name: "MEDIUM | RHEL-09-255025 | PATCH | RHEL 9 must display the Standard Mandatory DOD Notice and Consent Banner before granting local or remote access to the system via a SSH logon. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)(^banner.*)
         replace: '#\1'
-      failed_when: discovered_banner_exists.rc != 257
-      register: discovered_banner_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255025 | PATCH | RHEL 9 must display the Standard Mandatory DOD Notice and Consent Banner before granting local or remote access to the system via a SSH logon. | Remove"
@@ -116,11 +114,9 @@
     - name: "MEDIUM | RHEL-09-255030 | PATCH | RHEL 9 must log SSH connection attempts and failures to the server. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)(^LogLevel.*)
         replace: '#\1'
-      failed_when: discovered_loglevel_exists.rc != 257
-      register: discovered_loglevel_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255030 | PATCH | RHEL 9 must log SSH connection attempts and failures to the server. | Exists"
@@ -154,11 +150,9 @@
     - name: "MEDIUM | RHEL-09-255035 | PATCH | RHEL 9 SSHD must accept public key authentication. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)(^PubkeyAuthentication.*)
         replace: '#\1'
-      failed_when: discovered_pubkey_exists.rc != 257
-      register: discovered_pubkey_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255035 | PATCH | RHEL 9 SSHD must accept public key authentication. | Exists"
@@ -187,11 +181,9 @@
     - name: "MEDIUM | RHEL-09-255045 | PATCH | RHEL 9 must not permit direct logons to the root account using remote access via SSH. | Remove existing"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)(^PermitRootLogin.*)
         replace: '#\1'
-      failed_when: discovered_rootlogin_exists.rc != 257
-      register: discovered_rootlogin_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255045 | PATCH | RHEL 9 must not permit direct logons to the root account using remote access via SSH. | Remove existing"
@@ -219,11 +211,9 @@
     - name: "MEDIUM | RHEL-09-255080 | PATCH | RHEL 9 must not allow a noncertificate trusted host SSH logon to the system. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(HostbasedAuthentication.*)
         replace: '#\1'
-      failed_when: discovered_hostbasedauth_exists.rc != 257
-      register: discovered_hostbasedauth_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255080 | PATCH | RHEL 9 must not allow a noncertificate trusted host SSH logon to the system. | Exists"
@@ -253,11 +243,9 @@
     - name: "MEDIUM | RHEL-09-255085 | PATCH | RHEL 9 must not allow users to override SSH environment variables. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(PermitUserEnvironment.*)
         replace: '#\1'
-      failed_when: discovered_userenv_exists.rc != 257
-      register: discovered_userenv_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255085 | PATCH | RHEL 9 must not allow users to override SSH environment variables. | Exists"
@@ -292,11 +280,9 @@
     - name: "MEDIUM | RHEL-09-255090 | PATCH | RHEL 9 must force a frequent session key renegotiation for SSH connections to the server. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)(^RekeyLimit.*)
         replace: '#\1'
-      failed_when: discovered_rekey_exists.rc != 257
-      register: discovered_rekey_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255090 | PATCH | RHEL 9 must force a frequent session key renegotiation for SSH connections to the server. | Exists"
@@ -329,11 +315,9 @@
     - name: "MEDIUM | RHEL-09-255095 | PATCH | RHEL 9 must be configured so that all network connections associated with SSH traffic terminate after becoming unresponsive. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(ClientAliveCountMax .*)
         replace: '#\1'
-      failed_when: discovered_alivecount_exists.rc != 257
-      register: discovered_alivecount_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255095 | PATCH | RHEL 9 must be configured so that all network connections associated with SSH traffic terminate after becoming unresponsive. | exists"
@@ -370,11 +354,9 @@
     - name: "MEDIUM | RHEL-09-255100 | PATCH | RHEL 9 must be configured so that all network connections associated with SSH traffic are terminated after 10 minutes of becoming unresponsive. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(ClientAliveInterval.*)
         replace: '#\1'
-      failed_when: discovered_liveinterval_exists.rc != 257
-      register: discovered_liveinterval_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255100 | PATCH | RHEL 9 must be configured so that all network connections associated with SSH traffic are terminated after 10 minutes of becoming unresponsive."
@@ -437,11 +419,71 @@
     - V-257999
     - NIST800-53R4_CM-6
     - ssh
-  ansible.builtin.file:
-    path: "{{ rhel9stig_sshd_config_file }}"
-    mode: 'u-x,go-rwx'
-    owner: root
-    group: root # pragma: allowlist secret
+  block:
+    - name: "MEDIUM | RHEL-09-255115 | PATCH | RHEL 9 SSH server configuration files' permissions must not be modified. | Config file"
+      ansible.builtin.file:
+        path: "{{ rhel9stig_sshd_config_file }}"
+        mode: 'u-x,go-rwx'
+        owner: root
+        group: root # pragma: allowlist secret
+
+    - name: "MEDIUM | RHEL-09-255115 | AUDIT | RHEL 9 SSH server configuration files' permissions must not be modified. | Verify package"
+      when: "'openssh-server' in ansible_facts.packages"
+      ansible.builtin.command:
+        argv:
+          - rpm
+          - --verify
+          - openssh-server
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_sshd_rpm_verify.rc not in [ 0, 1 ]
+      register: discovered_sshd_rpm_verify
+
+    - name: "MEDIUM | RHEL-09-255115 | PATCH | RHEL 9 SSH server configuration files' permissions must not be modified. | Restore packaged owner, group and mode"
+      when:
+        - "'openssh-server' in ansible_facts.packages"
+        - discovered_sshd_rpm_verify.stdout is search('(?m)^(?=[SM5DLUGTP.?]{9} )(.M|.{5}U|.{6}G)')
+      ansible.builtin.command:
+        argv:
+          - rpm
+          - "{{ item }}"
+          - openssh-server
+      changed_when: true
+      failed_when: discovered_sshd_rpm_restore.rc not in [ 0, 1 ]
+      register: discovered_sshd_rpm_restore
+      loop:
+        - --setugids
+        - --setperms
+
+    - name: "MEDIUM | RHEL-09-255115 | AUDIT | RHEL 9 SSH server configuration files' permissions must not be modified. | Verify package after restore"
+      when: "'openssh-server' in ansible_facts.packages"
+      ansible.builtin.command:
+        argv:
+          - rpm
+          - --verify
+          - openssh-server
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_sshd_rpm_reverify.rc not in [ 0, 1 ]
+      register: discovered_sshd_rpm_reverify
+
+    - name: "MEDIUM | RHEL-09-255115 | WARN | RHEL 9 SSH server configuration files' permissions must not be modified. | Warn on remaining findings"
+      when:
+        - "'openssh-server' in ansible_facts.packages"
+        - discovered_sshd_rpm_reverify.stdout_lines | reject('match', '^.[.].[.][.][.][.].[.][^ ]* +c ') | list | length > 0
+      ansible.builtin.debug:
+        msg:
+          - "Warning!! rpm --verify openssh-server reports the entries below{{ ' (check mode: the owner, group and mode restore did not run)' if ansible_check_mode else ' after the owner, group and mode restore' }}. Review them, or run 'dnf reinstall openssh-server'."
+          - "{{ discovered_sshd_rpm_reverify.stdout_lines | reject('match', '^.[.].[.][.][.][.].[.][^ ]* +c ') | list }}"
+
+    - name: "MEDIUM | RHEL-09-255115 | WARN | RHEL 9 SSH server configuration files' permissions must not be modified. | Warn on remaining findings"
+      when:
+        - "'openssh-server' in ansible_facts.packages"
+        - discovered_sshd_rpm_reverify.stdout_lines | reject('match', '^.[.].[.][.][.][.].[.][^ ]* +c ') | list | length > 0
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-255115"
 
 - name: "MEDIUM | RHEL-09-255120 | PATCH | RHEL 9 SSH private host key files must have mode 0600 or less permissive."
   when:
@@ -543,11 +585,9 @@
     - name: "MEDIUM | RHEL-09-255140 | PATCH | RHEL 9 SSH daemon must not allow Kerberos authentication. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(KerberosAuthentication (yes|true))
         replace: '#\1'
-      failed_when: discovered_kerberosauth_exists.rc != 257
-      register: discovered_kerberosauth_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255140 | PATCH | RHEL 9 SSH daemon must not allow Kerberos authentication. | Exists"
@@ -574,11 +614,9 @@
     - name: "MEDIUM | RHEL-09-255145 | PATCH | RHEL 9 SSH daemon must not allow rhosts authentication. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(IgnoreRhosts (no|false))
         replace: '#\1'
-      failed_when: discovered_ignorerhosts_exists.rc != 257
-      register: discovered_ignorerhosts_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255145 | PATCH | RHEL 9 SSH daemon must not allow rhosts authentication. | Exists"
@@ -606,11 +644,9 @@
     - name: "MEDIUM | RHEL-09-255150 | PATCH | RHEL 9 SSH daemon must not allow known hosts authentication. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(IgnoreUserKnownHosts (no|false))
         replace: '#\1'
-      failed_when: discovered_knownhosts_exists.rc != 257
-      register: discovered_knownhosts_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255150 | PATCH | RHEL 9 SSH daemon must not allow known hosts authentication. | Exists"
@@ -640,11 +676,9 @@
     - name: "MEDIUM | RHEL-09-255155 | PATCH | RHEL 9 SSH daemon must disable remote X connections for interactive users. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)(^X11Forwarding (yes|true))
         replace: '#\1'
-      failed_when: discovered_x11forward_exists.rc != 257
-      register: discovered_x11forward_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255155 | PATCH | RHEL 9 SSH daemon must disable remote X connections for interactive users. | Exists"
@@ -674,11 +708,9 @@
     - name: "MEDIUM | RHEL-09-255160 | PATCH | RHEL 9 SSH daemon must perform strict mode checking of home directory configuration files. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(StrictModes (no|false))
         replace: '#\1'
-      failed_when: discovered_strictmode_exists.rc != 257
-      register: discovered_strictmode_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255160 | PATCH | RHEL 9 SSH daemon must perform strict mode checking of home directory configuration files. | Exists"
@@ -708,11 +740,9 @@
     - name: "MEDIUM | RHEL-09-255165 | PATCH | RHEL 9 SSH daemon must display the date and time of the last successful account logon upon an SSH logon. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(PrintLastLog (no|false))
         replace: '#\1'
-      failed_when: discovered_printlastlog_exists.rc != 257
-      register: discovered_printlastlog_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255165 | PATCH | RHEL 9 SSH daemon must display the date and time of the last successful account logon upon an SSH logon. | Exists"
@@ -742,11 +772,9 @@
     - name: "MEDIUM | RHEL-09-255175 | PATCH | RHEL 9 SSH daemon must prevent remote hosts from connecting to the proxy display. | Remove"
       when: "item.path != rhel9stig_sshd_config_file"
       ansible.builtin.replace:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         regexp: (?i)^(X11UseLocalhost.*)
         replace: '#\1'
-      failed_when: discovered_x11localhost_exists.rc != 257
-      register: discovered_x11localhost_exists
       loop: "{{ prelim_sshd_config_files.files }}"
 
     - name: "MEDIUM | RHEL-09-255175 | PATCH | RHEL 9 SSH daemon must prevent remote hosts from connecting to the proxy display. | Exists"

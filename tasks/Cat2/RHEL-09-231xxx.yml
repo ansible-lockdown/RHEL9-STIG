@@ -309,12 +309,10 @@
       vars:
         warn_control_id: "MEDIUM | RHEL-09-231090"
 
-- name: "MEDIUM | RHEL-09-231095 | PATCH | RHEL 9 must mount /boot with the nodev option. | BIOS based OS"
+- name: "MEDIUM | RHEL-09-231095 | PATCH | RHEL 9 must mount /boot with the nodev option."
   when:
     - rhel_09_231095
-    - rhel9stig_legacy_boot
-    - item.mount == '/boot'
-    - "'nodev' not in item.options"
+    - "'/boot' in (ansible_facts.mounts | map(attribute='mount'))"
   tags:
     - RHEL-09-231095
     - CAT2
@@ -324,21 +322,16 @@
     - V-257860
     - NIST800-53R4_CM-7
   notify: Change_requires_reboot
-  ansible.posix.mount:
-    path: '/boot'
-    src: "UUID={{ item.uuid }}"
-    fstype: "{{ item.fstype }}"
-    opts: "{{ item.options }},nodev"
-    state: present
-  loop: "{{ ansible_facts.mounts }}"
-  loop_control:
-    label: "{{ item.device }}"
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^(\s*[^#\s]\S*\s+/boot\s+\S+\s+)(?!(?:\S*,)?nodev(?:,|\s|$))(\S+)(.*)$'
+    line: '\1\2,nodev\3'
+    backrefs: true
 
-- name: "MEDIUM | RHEL-09-231100 | PATCH | RHEL 9 must prevent files with the setuid and setgid bit set from being executed on the /boot directory. | BIOS based OS"
+- name: "MEDIUM | RHEL-09-231100 | PATCH | RHEL 9 must prevent files with the setuid and setgid bit set from being executed on the /boot directory."
   when:
     - rhel_09_231100
-    - item.mount == '/boot'
-    - "'nosuid' not in item.options"
+    - "'/boot' in (ansible_facts.mounts | map(attribute='mount'))"
   tags:
     - RHEL-09-231100
     - CAT2
@@ -348,15 +341,11 @@
     - V-257861
     - NIST800-53R4_CM-7
   notify: Change_requires_reboot
-  ansible.posix.mount:
-    path: '/boot'
-    src: "UUID={{ item.uuid }}"
-    fstype: "{{ item.fstype }}"
-    opts: "{{ item.options }}{% if rhel_09_231100 %},nodev{% endif %},nosuid"
-    state: present
-  loop: "{{ ansible_facts.mounts }}"
-  loop_control:
-    label: "{{ item.device }}"
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^(\s*[^#\s]\S*\s+/boot\s+\S+\s+)(?!(?:\S*,)?nosuid(?:,|\s|$))(\S+)(.*)$'
+    line: '\1\2,nosuid\3'
+    backrefs: true
 
 - name: "MEDIUM | RHEL-09-231105 | PATCH | RHEL 9 must prevent files with the setuid and setgid bit set from being executed on the /boot/efi directory. | UEFI based OS"
   when:
@@ -383,97 +372,104 @@
   loop_control:
     label: "{{ item.device }}"
 
-- name: "MEDIUM | RHEL-09-231110 | PATCH | RHEL 9 must mount /dev/shm with the nodev option."
-  when:
-    - rhel_09_231110
-    - item.mount == '/dev/shm'
-    - "'nodev' not in item.options"
-  notify: Change_requires_reboot
+- name: "MEDIUM | RHEL-09-231110 | PATCH | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options."
+  when: rhel_09_231110 or rhel_09_231115 or rhel_09_231120
   tags:
     - RHEL-09-231110
+    - RHEL-09-231115
+    - RHEL-09-231120
     - CAT2
     - CCI-001764
     - SRG-OS-000368-GPOS-00154
     - SV-257863r1155633_rule
-    - V-257863
-    - NIST800-53R4_CM-7
-  ansible.posix.mount:
-    path: /dev/shm
-    src: "{{ item.device }}"
-    fstype: "{{ item.fstype }}"
-    opts: "{{ item.options }},nodev"
-    state: present
-  loop: "{{ ansible_facts['mounts'] }}"
-  loop_control:
-    label: "{{ item.device }}"
-
-- name: "MEDIUM | RHEL-09-231115 | PATCH | RHEL 9 must mount /dev/shm with the noexec option."
-  when:
-    - rhel_09_231115
-    - item.mount == '/dev/shm'
-    - "'noexec' not in item.options"
-  notify: Change_requires_reboot
-  tags:
-    - RHEL-09-231115
-    - CAT2
-    - CCI-001764
-    - SRG-OS-000368-GPOS-00154
     - SV-257864r1155639_rule
-    - V-257864
-    - NIST800-53R4_CM-7
-  ansible.posix.mount:
-    path: /dev/shm
-    src: "{{ item.device }}"
-    fstype: "{{ item.fstype }}"
-    opts: "{{ item.options }},noexec"
-    state: present
-  loop: "{{ ansible_facts['mounts'] }}"
-  loop_control:
-    label: "{{ item.device }}"
-
-- name: "MEDIUM | RHEL-09-231120 | PATCH | RHEL 9 must mount /dev/shm with the nosuid option."
-  when:
-    - rhel_09_231120
-    - item.mount == '/dev/shm'
-    - "'nosuid' not in item.options"
-  notify: Change_requires_reboot
-  tags:
-    - RHEL-09-231120
-    - CAT2
-    - CCI-001764
-    - SRG-OS-000368-GPOS-00154
     - SV-257865r1184297_rule
+    - V-257863
+    - V-257864
     - V-257865
     - NIST800-53R4_CM-7
-  ansible.posix.mount:
-    path: /dev/shm
-    src: "{{ item.device }}"
-    fstype: "{{ item.fstype }}"
-    opts: "{{ item.options }},nosuid"
-    state: present
-  loop: "{{ ansible_facts['mounts'] }}"
-  loop_control:
-    label: "{{ item.device }}"
-
-- name: "MEDIUM | RHEL-09-231110 | WARN | RHEL 9 must mount /dev/shm with the nodev option. | No /dev/shm mount"
-  when:
-    - rhel_09_231110 or rhel_09_231115 or rhel_09_231120
-    - ansible_facts['mounts'] | selectattr('mount', 'equalto', '/dev/shm') | list | length == 0
-  tags:
-    - RHEL-09-231110
-    - RHEL-09-231115
-    - RHEL-09-231120
-    - CAT2
   vars:
-    warn_control_id: "MEDIUM | RHEL-09-231110-231120"
+    dev_shm_wanted: "{{ (['nodev'] if rhel_09_231110 else []) + (['noexec'] if rhel_09_231115 else []) + (['nosuid'] if rhel_09_231120 else []) }}"
   block:
-    - name: "MEDIUM | RHEL-09-231110 | WARN | RHEL 9 must mount /dev/shm with the nodev option. | Warning"
-      ansible.builtin.debug:
-        msg: "Warning!! You have no /dev/shm mount - the /dev/shm mount option controls cannot be applied"
+    - name: "MEDIUM | RHEL-09-231110 | AUDIT | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Check that /dev/shm is mounted"
+      ansible.builtin.command:
+        argv:
+          - findmnt
+          - -no
+          - TARGET
+          - /dev/shm
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_dev_shm_mounted.rc not in [ 0, 1 ]
+      register: discovered_dev_shm_mounted
 
-    - name: "MEDIUM | RHEL-09-231110 | WARN | RHEL 9 must mount /dev/shm with the nodev option. | Warning count"
-      ansible.builtin.import_tasks:
-        file: warning_facts.yml
+    - name: "MEDIUM | RHEL-09-231110 | AUDIT | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Read the live /dev/shm options"
+      ansible.builtin.command:
+        argv:
+          - findmnt
+          - -no
+          - OPTIONS
+          - /dev/shm
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_dev_shm_live.rc not in [ 0, 1 ]
+      register: discovered_dev_shm_live
+
+    - name: "MEDIUM | RHEL-09-231110 | AUDIT | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Read the /etc/fstab options"
+      ansible.builtin.command:
+        argv:
+          - findmnt
+          - --fstab
+          - -no
+          - OPTIONS
+          - /dev/shm
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_dev_shm_fstab.rc not in [ 0, 1 ]
+      register: discovered_dev_shm_fstab
+
+    - name: "MEDIUM | RHEL-09-231110 | AUDIT | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Check that /etc/fstab exists"
+      ansible.builtin.stat:
+        path: /etc/fstab
+      register: discovered_fstab_file
+
+    - name: "MEDIUM | RHEL-09-231110 | PATCH | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Set the /etc/fstab entry"
+      when:
+        - discovered_dev_shm_mounted.rc == 0
+        - discovered_fstab_file.stat.exists or not ansible_check_mode
+        - dev_shm_wanted | difference(dev_shm_current) | length > 0
+      vars:
+        dev_shm_current: "{{ discovered_dev_shm_fstab.stdout.split(',') if discovered_dev_shm_fstab.rc == 0 and discovered_dev_shm_fstab.stdout | length > 0 else ['defaults'] }}"
+      notify: Systemd_daemon_reload
+      ansible.posix.mount:
+        path: /dev/shm
+        src: tmpfs
+        fstype: tmpfs
+        opts: "{{ (dev_shm_current | reject('in', ['dev', 'suid', 'exec']) | list + dev_shm_wanted) | unique | join(',') }}"
+        state: present
+
+    - name: "MEDIUM | RHEL-09-231110 | PATCH | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Remount /dev/shm when the live options are missing"
+      when:
+        - discovered_dev_shm_mounted.rc == 0
+        - discovered_fstab_file.stat.exists or not ansible_check_mode
+        - dev_shm_wanted | difference(discovered_dev_shm_live.stdout.split(',')) | length > 0
+      ansible.posix.mount:
+        path: /dev/shm
+        opts: "{{ dev_shm_wanted | join(',') }}"
+        state: remounted
+
+    - name: "MEDIUM | RHEL-09-231110 | WARN | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | No /dev/shm mount"
+      when: discovered_dev_shm_mounted.rc != 0
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-231110-231120"
+      block:
+        - name: "MEDIUM | RHEL-09-231110 | WARN | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Warning"
+          ansible.builtin.debug:
+            msg: "Warning!! You have no /dev/shm mount - the /dev/shm mount option controls cannot be applied"
+
+        - name: "MEDIUM | RHEL-09-231110 | WARN | RHEL 9 must mount /dev/shm with the nodev, noexec and nosuid options. | Warning count"
+          ansible.builtin.import_tasks:
+            file: warning_facts.yml
 
 - name: "MEDIUM | RHEL-09-231125 | PATCH | RHEL 9 must mount /tmp with the nodev option."
   when:

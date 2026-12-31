@@ -66,26 +66,50 @@
     - rsyslog
   notify: Restart_rsyslog
   block:
-    - name: "MEDIUM | RHEL-09-652025 | AUDIT | RHEL 9 must be configured so that the rsyslog daemon does not accept log messages from other servers unless the server is being used for log aggregation."
+    - name: "MEDIUM | RHEL-09-652025 | AUDIT | RHEL 9 must be configured so that the rsyslog daemon does not accept log messages from other servers unless the server is being used for log aggregation. | Find drop-in files"
       ansible.builtin.find:
         paths: /etc/rsyslog.d/
+        file_type: file
+        hidden: true
       register: discovered_rsyslog_conf
 
-    - name: "MEDIUM | RHEL-09-652025 | PATCH | RHEL 9 must be configured so that the rsyslog daemon does not accept log messages from other servers unless the server is being used for log aggregation."
-      ansible.builtin.lineinfile:
-        path: /etc/rsyslog.conf
-        regex: ^(?!#)(InputTCPServerRun|UDPServerRun|RELPServerRun|imtcp|imudp|imrelp)(.*)
-        line: '#\1\2\3'
-        backrefs: true
+    - name: "MEDIUM | RHEL-09-652025 | AUDIT | RHEL 9 must be configured so that the rsyslog daemon does not accept log messages from other servers unless the server is being used for log aggregation. | Read configuration files"
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop: "{{ ['/etc/rsyslog.conf'] + (discovered_rsyslog_conf.files | map(attribute='path') | sort) }}"
+      register: discovered_rsyslog_conf_content
 
-    - name: "MEDIUM | RHEL-09-652025 | PATCH | RHEL 9 must be configured so that the rsyslog daemon does not accept log messages from other servers unless the server is being used for log aggregation."
-      when: discovered_rsyslog_conf.matched > 1
-      ansible.builtin.lineinfile:
-        path: "{{ item.path }}"
-        regex: (?!#)(InputTCPServerRun|UDPServerRun|RELPServerRun|imtcp|imudp|imrelp)(.*)
-        line: '#\1\2\3'
-        backrefs: true
-      loop: "{{ discovered_rsyslog_conf.files }}"
+    - name: "MEDIUM | RHEL-09-652025 | PATCH | RHEL 9 must be configured so that the rsyslog daemon does not accept log messages from other servers unless the server is being used for log aggregation. | Comment out network listeners"
+      vars:
+        rsyslog_listener_lines:
+          - '[ \t]*\$ModLoad[ \t]+im(tcp|udp|relp)\b'
+          - '[ \t]*\$\w*(TCP|UDP|RELP)ServerRun\b'
+        rsyslog_listener_statements:
+          - '[ \t]*module[ \t]*\([^)]*\bload[ \t]*=[ \t]*"im(tcp|udp|relp)"'
+          - '[ \t]*input[ \t]*\([^)]*\btype[ \t]*=[ \t]*"im(tcp|udp|relp)"'
+      ansible.builtin.copy:
+        dest: "{{ item.item }}"
+        content: |-
+          {%- set ns = namespace(lines=[], open=false) -%}
+          {%- set file_lines = (item.content | b64decode).splitlines(True) -%}
+          {%- for line in file_lines -%}
+          {%- if ns.open -%}
+          {%- set ns.lines = ns.lines + ['#' ~ line] -%}
+          {%- set ns.open = ')' not in line -%}
+          {%- elif line is match(rsyslog_listener_lines | join('|'), ignorecase=true) -%}
+          {%- set ns.lines = ns.lines + ['#' ~ line] -%}
+          {%- elif (file_lines[loop.index0:] | join('')) is match(rsyslog_listener_statements | join('|'), ignorecase=true) -%}
+          {%- set ns.lines = ns.lines + ['#' ~ line] -%}
+          {%- set ns.open = ')' not in line -%}
+          {%- else -%}
+          {%- set ns.lines = ns.lines + [line] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{- ns.lines | join('') -}}
+        mode: 'u-x,go-wx'
+      loop: "{{ discovered_rsyslog_conf_content.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
 - name: "MEDIUM | RHEL-09-652030 | PATCH | All RHEL 9 remote access methods must be monitored."
   when: rhel_09_652030
@@ -313,7 +337,6 @@
   notify: Restart_rsyslog
   ansible.builtin.lineinfile:
     path: /etc/rsyslog.conf
-    regexp: 'cron\.\*(\s+)'
-    line: 'cron.*\1/var/log/cron'
-    backrefs: true
+    regexp: '^\s*cron\.\*\s+'
+    line: 'cron.* /var/log/cron'
     insertafter: "# Log cron stuff"

@@ -3,9 +3,14 @@
 name: Molecule
 
 on:  # yamllint disable-line rule:truthy
+  # Branch lists cover both repository models so this file needs no edit when it is
+  # overlaid between the private role and the public mirror, matching the convention the
+  # pipeline workflows already use: the private role has `latest` and `benchmark_*`, the
+  # public mirror has `devel` and `main`.
   push:
     branches:
-      - devel
+      - main
+      - latest
     paths:
       - 'defaults/**'
       - 'handlers/**'
@@ -18,8 +23,10 @@ on:  # yamllint disable-line rule:truthy
       - '.github/workflows/molecule.yml'
   pull_request:
     branches:
-      - main
+      - latest
+      - benchmark*
       - devel
+      - main
     paths:
       - 'defaults/**'
       - 'handlers/**'
@@ -30,10 +37,10 @@ on:  # yamllint disable-line rule:truthy
       - 'collections/**'
       - 'site.yml'
       - '.github/workflows/molecule.yml'
-  # collections/requirements.yml pulls its collections from git with no version pin, and the
-  # test images track a moving tag, so the substrate shifts underneath this suite between
-  # commits. A weekly run surfaces that drift as its own red build rather than as a mystery
-  # failure on whatever unrelated PR is open at the time.
+  # collections/requirements.yml carries no version pins, and both test images track moving
+  # tags, so the substrate shifts underneath this suite between commits. A weekly run surfaces
+  # that drift as its own red build rather than as a mystery failure on whatever unrelated PR
+  # is open at the time.
   schedule:
     - cron: "0 6 * * 1"
   # Allow manual running of workflow
@@ -64,10 +71,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           # Pinned to 3.12: the converge plays call password_hash('sha512'), which falls
           # back to the stdlib crypt module - removed in 3.13.
@@ -77,6 +84,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "ansible-core>=2.19" "molecule>=25.0" "molecule-plugins[docker]" docker passlib
+          ansible --version
 
       # The molecule docker driver requires community.docker and ansible.posix, and
       # collections/requirements.yml (installed by molecule's own dependency step) does not
@@ -114,7 +122,7 @@ jobs:
       # check on top of that, and in a container all but one of its assertions skip by design.
       - name: Upload goss audit output
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: molecule-audit-${{ matrix.scenario }}
           path: molecule_audit_output/

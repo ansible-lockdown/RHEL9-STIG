@@ -1,0 +1,644 @@
+---
+
+- name: "MEDIUM | RHEL-09-611100 | PATCH | RHEL 9 must enforce password complexity by requiring that at least one special character be used."
+  when:
+    - rhel_09_611100
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611100
+    - CAT2
+    - CCI-001619
+    - SRG-OS-000266-GPOS-00101
+    - SV-258109r1045220_rule
+    - V-258109
+    - NIST800-53R4_IA-5
+  block:
+    - name: "MEDIUM | RHEL-09-611100 | PATCH | RHEL 9 must enforce password complexity by requiring that at least one special character be used. | Read pwquality.conf"
+      ansible.builtin.slurp:
+        src: /etc/security/pwquality.conf
+      failed_when: false
+      register: discovered_pwquality_conf_ocredit
+
+    - name: "MEDIUM | RHEL-09-611100 | PATCH | RHEL 9 must enforce password complexity by requiring that at least one special character be used. | Set ocredit"
+      vars:
+        discovered_pwquality_value: "{{ (discovered_pwquality_conf_ocredit.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*ocredit[ \\t]*=[ \\t]*(-?[0-9]+)[ \\t]*$') | last) | default('', true) }}"
+      when: not (discovered_pwquality_value is match('^-?[0-9]+$') and discovered_pwquality_value | int <= rhel9stig_pwquality_ocredit | int)
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*ocredit\s*='
+        line: "ocredit = {{ rhel9stig_pwquality_ocredit }}"
+
+- name: "MEDIUM | RHEL-09-611105 | PATCH | RHEL 9 must prevent the use of dictionary words for passwords."
+  when:
+    - rhel_09_611105
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611105
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00225
+    - SV-258110r1045223_rule
+    - V-258110
+    - NIST800-53R4_CM-6
+  block:
+    - name: "MEDIUM | RHEL-09-611105 | PATCH | RHEL 9 must prevent the use of dictionary words for passwords. | Read pwquality.conf"
+      ansible.builtin.slurp:
+        src: /etc/security/pwquality.conf
+      failed_when: false
+      register: discovered_pwquality_conf_dictcheck
+
+    - name: "MEDIUM | RHEL-09-611105 | PATCH | RHEL 9 must prevent the use of dictionary words for passwords. | Set dictcheck"
+      vars:
+        discovered_pwquality_value: "{{ (discovered_pwquality_conf_dictcheck.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*dictcheck[ \\t]*=[ \\t]*(-?[0-9]+)[ \\t]*$') | last) | default('', true) }}"
+      when: not (discovered_pwquality_value is match('^-?[0-9]+$') and discovered_pwquality_value | int != 0)
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*dictcheck\s*='
+        line: "dictcheck = {{ rhel9stig_pwquality_dictcheck }}"
+
+- name: "MEDIUM | RHEL-09-611110 | PATCH | RHEL 9 must enforce password complexity by requiring that at least one uppercase character be used."
+  when:
+    - rhel_09_611110
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611110
+    - CAT2
+    - CCI-000192
+    - SRG-OS-000069-GPOS-00037
+    - SV-258111r1045226_rule
+    - V-258111
+    - NIST800-53R4_IA-5
+  block:
+    - name: "MEDIUM | RHEL-09-611110 | PATCH | RHEL 9 must enforce password complexity by requiring that at least one uppercase character be used. | Read pwquality.conf"
+      ansible.builtin.slurp:
+        src: /etc/security/pwquality.conf
+      failed_when: false
+      register: discovered_pwquality_conf_ucredit
+
+    - name: "MEDIUM | RHEL-09-611110 | PATCH | RHEL 9 must enforce password complexity by requiring that at least one uppercase character be used. | Set ucredit"
+      vars:
+        discovered_pwquality_value: "{{ (discovered_pwquality_conf_ucredit.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*ucredit[ \\t]*=[ \\t]*(-?[0-9]+)[ \\t]*$') | last) | default('', true) }}"
+      when: not (discovered_pwquality_value is match('^-?[0-9]+$') and discovered_pwquality_value | int <= rhel9stig_pwquality_ucredit | int)
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*ucredit\s*='
+        line: "ucredit = {{ rhel9stig_pwquality_ucredit }}"
+
+- name: "MEDIUM | RHEL-09-611115 | PATCH | RHEL 9 must require the change of at least eight characters when passwords are changed."
+  when:
+    - rhel_09_611115
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611115
+    - CAT2
+    - CCI-000195
+    - SRG-OS-000072-GPOS-00040
+    - SV-258112r1045229_rule
+    - V-258112
+    - NIST800-53R4_IA-5
+  block:
+    - name: "MEDIUM | RHEL-09-611115 | PATCH | RHEL 9 must require the change of at least eight characters when passwords are changed. | Read pwquality.conf"
+      ansible.builtin.slurp:
+        src: /etc/security/pwquality.conf
+      failed_when: false
+      register: discovered_pwquality_conf_difok
+
+    - name: "MEDIUM | RHEL-09-611115 | PATCH | RHEL 9 must require the change of at least eight characters when passwords are changed. | Set difok"
+      vars:
+        discovered_pwquality_value: "{{ (discovered_pwquality_conf_difok.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*difok[ \\t]*=[ \\t]*(-?[0-9]+)[ \\t]*$') | last) | default('', true) }}"
+      when: not (discovered_pwquality_value is match('^-?[0-9]+$') and discovered_pwquality_value | int >= rhel9stig_pwquality_difok | int)
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*difok\s*='
+        line: "difok = {{ rhel9stig_pwquality_difok }}"
+
+- name: "MEDIUM | RHEL-09-611120 | PATCH | RHEL 9 must require the maximum number of repeating characters of the same character class be limited to four when passwords are changed."
+  when:
+    - rhel_09_611120
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611120
+    - CAT2
+    - CCI-000195
+    - SRG-OS-000072-GPOS-00040
+    - SV-258113r1045232_rule
+    - V-258113
+    - NIST800-53R4_IA-5
+  block:
+    - name: "MEDIUM | RHEL-09-611120 | PATCH | RHEL 9 must require the maximum number of repeating characters of the same character class be limited to four when passwords are changed. | Read pwquality.conf"
+      ansible.builtin.slurp:
+        src: /etc/security/pwquality.conf
+      failed_when: false
+      register: discovered_pwquality_conf_maxclassrepeat
+
+    - name: "MEDIUM | RHEL-09-611120 | PATCH | RHEL 9 must require the maximum number of repeating characters of the same character class be limited to four when passwords are changed. | Set maxclassrepeat"
+      vars:
+        discovered_pwquality_value: "{{ (discovered_pwquality_conf_maxclassrepeat.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*maxclassrepeat[ \\t]*=[ \\t]*(-?[0-9]+)[ \\t]*$') | last) | default('', true) }}"
+      when: not (discovered_pwquality_value is match('^-?[0-9]+$') and discovered_pwquality_value | int >= 1 and discovered_pwquality_value | int <= rhel9stig_pwquality_maxclassrepeat | int)
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*maxclassrepeat\s*='
+        line: "maxclassrepeat = {{ rhel9stig_pwquality_maxclassrepeat }}"
+
+- name: "MEDIUM | RHEL-09-611125 | PATCH | RHEL 9 must require the maximum number of repeating characters be limited to three when passwords are changed."
+  when:
+    - rhel_09_611125
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611125
+    - CAT2
+    - CCI-000195
+    - SRG-OS-000072-GPOS-00040
+    - SV-258114r1045235_rule
+    - V-258114
+    - NIST800-53R4_IA-5
+  block:
+    - name: "MEDIUM | RHEL-09-611125 | PATCH | RHEL 9 must require the maximum number of repeating characters be limited to three when passwords are changed. | Read pwquality.conf"
+      ansible.builtin.slurp:
+        src: /etc/security/pwquality.conf
+      failed_when: false
+      register: discovered_pwquality_conf_maxrepeat
+
+    - name: "MEDIUM | RHEL-09-611125 | PATCH | RHEL 9 must require the maximum number of repeating characters be limited to three when passwords are changed. | Set maxrepeat"
+      vars:
+        discovered_pwquality_value: "{{ (discovered_pwquality_conf_maxrepeat.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*maxrepeat[ \\t]*=[ \\t]*(-?[0-9]+)[ \\t]*$') | last) | default('', true) }}"
+      when: not (discovered_pwquality_value is match('^-?[0-9]+$') and discovered_pwquality_value | int >= 1 and discovered_pwquality_value | int <= rhel9stig_pwquality_maxrepeat | int)
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*maxrepeat\s*='
+        line: "maxrepeat = {{ rhel9stig_pwquality_maxrepeat }}"
+
+- name: "MEDIUM | RHEL-09-611130 | PATCH | RHEL 9 must require the change of at least four character classes when passwords are changed."
+  when:
+    - rhel_09_611130
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611130
+    - CAT2
+    - CCI-000195
+    - SRG-OS-000072-GPOS-00040
+    - SV-258115r1045238_rule
+    - V-258115
+    - NIST800-53R4_IA-5
+  block:
+    - name: "MEDIUM | RHEL-09-611130 | PATCH | RHEL 9 must require the change of at least four character classes when passwords are changed. | Read pwquality.conf"
+      ansible.builtin.slurp:
+        src: /etc/security/pwquality.conf
+      failed_when: false
+      register: discovered_pwquality_conf_minclass
+
+    - name: "MEDIUM | RHEL-09-611130 | PATCH | RHEL 9 must require the change of at least four character classes when passwords are changed. | Set minclass"
+      vars:
+        discovered_pwquality_value: "{{ (discovered_pwquality_conf_minclass.content | default('') | b64decode | regex_findall('(?m)^[ \\t]*minclass[ \\t]*=[ \\t]*(-?[0-9]+)[ \\t]*$') | last) | default('', true) }}"
+      when: not (discovered_pwquality_value is match('^-?[0-9]+$') and discovered_pwquality_value | int >= rhel9stig_pwquality_minclass | int)
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*minclass\s*='
+        line: "minclass = {{ rhel9stig_pwquality_minclass }}"
+
+- name: "MEDIUM | RHEL-09-611135 | PATCH | RHEL 9 must be configured so that user and group account administration utilities are configured to store only encrypted representations of passwords."
+  when:
+    - rhel_09_611135
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611135
+    - CAT2
+    - CCI-000196
+    - SRG-OS-000073-GPOS-00041
+    - SV-258116r1045240_rule
+    - V-258116
+    - NIST800-53R4_IA-5
+  block:
+    - name: "MEDIUM | RHEL-09-611135 | PATCH | RHEL 9 must be configured so that user and group account administration utilities are configured to store only encrypted representations of passwords. | Set crypt_style in the defaults section"
+      when: "'libuser' in ansible_facts.packages"
+      community.general.ini_file:
+        path: /etc/libuser.conf
+        section: defaults
+        option: crypt_style
+        value: sha512
+        mode: 'u-x,go-wx'
+
+    - name: "MEDIUM | RHEL-09-611135 | PATCH | RHEL 9 must be configured so that user and group account administration utilities are configured to store only encrypted representations of passwords. | Remove crypt_style from a stray default section"
+      when: "'libuser' in ansible_facts.packages"
+      community.general.ini_file:
+        path: /etc/libuser.conf
+        section: default
+        option: crypt_style
+        state: absent
+        create: false
+
+    - name: "MEDIUM | RHEL-09-611135 | WARN | RHEL 9 must be configured so that user and group account administration utilities are configured to store only encrypted representations of passwords. | libuser not installed"
+      when: "'libuser' not in ansible_facts.packages"
+      ansible.builtin.debug:
+        msg: "Warning!! The libuser package is not installed, so /etc/libuser.conf was not configured. Review this control manually."
+
+    - name: "MEDIUM | RHEL-09-611135 | WARN | RHEL 9 must be configured so that user and group account administration utilities are configured to store only encrypted representations of passwords. | libuser not installed warning count"
+      when: "'libuser' not in ansible_facts.packages"
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-611135"
+
+- name: "MEDIUM | RHEL-09-611140 | PATCH | RHEL 9 must be configured to use the shadow file to store only encrypted representations of passwords."
+  when:
+    - rhel_09_611140
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611140
+    - CAT2
+    - CCI-000196
+    - SRG-OS-000073-GPOS-00041
+    - SV-258117r1015116_rule
+    - V-258117
+    - NIST800-53R4_IA-5
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: \s*ENCRYPT_METHOD
+    line: ENCRYPT_METHOD SHA512
+    backrefs: true
+
+- name: "MEDIUM | RHEL-09-611145 | PATCH | RHEL 9 must not be configured to bypass password requirements for privilege escalation."
+  when:
+    - rhel_09_611145
+    - rhel9stig_disruption_high
+  tags:
+    - RHEL-09-611145
+    - CAT2
+    - CCI-002038
+    - SRG-OS-000373-GPOS-00156
+    - SRG-OS-000373-GPOS-00157
+    - SRG-OS-000373-GPOS-00158
+    - SV-258118r1050789_rule
+    - V-258118
+    - NIST800-53R4_IA-11
+  block:
+    - name: "MEDIUM | RHEL-09-611145 | PATCH | RHEL 9 must not be configured to bypass password requirements for privilege escalation. | Remove pam_succeed_if lines"
+      ansible.builtin.lineinfile:
+        path: /etc/pam.d/sudo
+        regexp: 'pam_succeed_if'
+        state: absent
+
+    - name: "MEDIUM | RHEL-09-611145 | PATCH | RHEL 9 must not be configured to bypass password requirements for privilege escalation. | Remove lines left without a module name"
+      ansible.builtin.lineinfile:
+        path: /etc/pam.d/sudo
+        regexp: '^\s*-?(auth|account|password|session)\s+(\[[^]]*\]|\S+)\s+\S*\.\s*$'
+        state: absent
+
+- name: "MEDIUM | RHEL-09-611155 | PATCH | RHEL 9 must not have accounts configured with blank or null passwords."
+  when: rhel_09_611155
+  tags:
+    - RHEL-09-611155
+    - CAT2
+    - CCI-000366
+    - SRG-OS-000480-GPOS-00227
+    - SV-258120r991589_rule
+    - V-258120
+    - NIST800-53R4_CM-6
+  block:
+    - name: "MEDIUM | RHEL-09-611155 | AUDIT | RHEL 9 must not have accounts configured with blank or null passwords. | Find accounts with an empty password field"
+      ansible.builtin.command:
+        argv:
+          - awk
+          - '-F:'
+          - '$2 == "" {print $1}'
+          - /etc/shadow
+      changed_when: false
+      check_mode: false
+      register: discovered_empty_password_lines
+
+    - name: "MEDIUM | RHEL-09-611155 | AUDIT | RHEL 9 must not have accounts configured with blank or null passwords. | List accounts with an empty password field"
+      ansible.builtin.set_fact:
+        discovered_empty_password_accounts: "{{ discovered_empty_password_lines.stdout_lines }}"
+
+    - name: "MEDIUM | RHEL-09-611155 | WARN | RHEL 9 must not have accounts configured with blank or null passwords."
+      when:
+        - discovered_empty_password_accounts | length > 0
+        - not rhel9stig_disruption_high
+      ansible.builtin.debug:
+        msg: "Warning!! The following accounts have blank or null passwords: {{ discovered_empty_password_accounts }}"
+
+    - name: "MEDIUM | RHEL-09-611155 | WARN | RHEL 9 must not have accounts configured with blank or null passwords."
+      when:
+        - discovered_empty_password_accounts | length > 0
+        - not rhel9stig_disruption_high
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-611155"
+
+    - name: "MEDIUM | RHEL-09-611155 | PATCH | RHEL 9 must not have accounts configured with blank or null passwords."
+      when:
+        - discovered_empty_password_accounts | length > 0
+        - rhel9stig_disruption_high
+      ansible.builtin.user:
+        name: "{{ item }}"
+        password_lock: true
+      loop: "{{ discovered_empty_password_accounts }}"
+      no_log: true
+
+# Prerequisite for 611160-611160
+- name: "MEDIUM | RHEL-09-611185 | PATCH | RHEL 9 must have the opensc package installed."
+  when:
+    - rhel_09_611185
+    - rhel9stig_smartcard_reader
+  tags:
+    - RHEL-09-611185
+    - CAT2
+    - CCI-001953
+    - CCI-001948
+    - SRG-OS-000375-GPOS-00160
+    - SRG-OS-000376-GPOS-00161
+    - SV-258126r1045255_rule
+    - V-258126
+    - NIST800-53R4_IA-2
+  ansible.builtin.package:
+    name: opensc
+    state: present
+
+- name: "MEDIUM | RHEL-09-611160 | PATCH | RHEL 9 must use the common access card (CAC) smart card driver."
+  when:
+    - rhel_09_611160
+    - rhel9stig_disruption_high
+    - rhel9stig_smartcard_reader
+  tags:
+    - RHEL-09-611160
+    - CAT2
+    - CCI-000764
+    - CCI-000765
+    - CCI-000766
+    - CCI-000767
+    - CCI-000768
+    - CCI-000770
+    - CCI-001941
+    - CCI-001942
+    - SRG-OS-000104-GPOS-00051
+    - SRG-OS-000106-GPOS-00053
+    - SRG-OS-000107-GPOS-00054
+    - SRG-OS-000109-GPOS-00056
+    - SRG-OS-000108-GPOS-00055
+    - SRG-OS-000112-GPOS-00057
+    - SRG-OS-000113-GPOS-00058
+    - SV-258121r1155682_rule
+    - V-258121
+    - NIST800-53R4_IA-2
+  block:
+    - name: "MEDIUM | RHEL-09-611160 | AUDIT | RHEL 9 must use the common access card (CAC) smart card driver. | get state"
+      ansible.builtin.command: opensc-tool --get-conf-entry app:default:card_driver:cac
+      changed_when: false
+      register: discovered_opensc_loaded_card_driver
+
+    - name: "MEDIUM | RHEL-09-611160 | PATCH | RHEL 9 must use the common access card (CAC) smart card driver. | set driver"
+      when: "'cac' not in discovered_opensc_loaded_card_driver.stdout"
+      ansible.builtin.command: opensc-tool --set-conf-entry app:default:card_driver:cac
+      changed_when: true
+      notify: Restart_pcscd
+
+- name: "MEDIUM | RHEL-09-611165 | PATCH | RHEL 9 must enable certificate based smart card authentication."
+  when:
+    - rhel_09_611165
+    - rhel9stig_disruption_high
+    - "'sssd' in ansible_facts.packages"
+    - rhel9stig_smartcard_reader
+  tags:
+    - RHEL-09-611165
+    - CAT2
+    - CCI-000765
+    - CCI-001948
+    - SRG-OS-000105-GPOS-00052
+    - SRG-OS-000375-GPOS-00160
+    - SV-258122r1045246_rule
+    - V-258122
+    - NIST800-53R4_IA-2
+  block:
+    - name: "MEDIUM | RHEL-09-611165 | AUDIT | RHEL 9 must enable certificate based smart card authentication. | Check for sssd.conf"
+      ansible.builtin.stat:
+        path: /etc/sssd/sssd.conf
+      check_mode: false
+      register: discovered_sssd_conf_cert_auth
+
+    - name: "MEDIUM | RHEL-09-611165 | WARN | RHEL 9 must enable certificate based smart card authentication. | sssd.conf is missing"
+      when: not discovered_sssd_conf_cert_auth.stat.exists
+      ansible.builtin.debug:
+        msg: "Warning!! /etc/sssd/sssd.conf does not exist. Configure SSSD, then set pam_cert_auth = True in its [pam] section to conform to RHEL-09-611165"
+
+    - name: "MEDIUM | RHEL-09-611165 | WARN | RHEL 9 must enable certificate based smart card authentication. | Warn count"
+      when: not discovered_sssd_conf_cert_auth.stat.exists
+      ansible.builtin.import_tasks:
+        file: warning_facts.yml
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-611165"
+
+    - name: "MEDIUM | RHEL-09-611165 | PATCH | RHEL 9 must enable certificate based smart card authentication. | Set pam_cert_auth in the pam section"
+      when: discovered_sssd_conf_cert_auth.stat.exists
+      community.general.ini_file:
+        path: /etc/sssd/sssd.conf
+        section: pam
+        option: pam_cert_auth
+        value: 'True'
+        create: false
+        owner: root
+        group: root
+        mode: 'u-x,go-rwx'
+      notify: Restart_sssd
+
+- name: "MEDIUM | RHEL-09-611170 | PATCH | RHEL 9 must implement certificate status checking for multifactor authentication."
+  when:
+    - rhel_09_611170
+    - rhel9stig_disruption_high
+    - "'sssd' in ansible_facts.packages"
+  tags:
+    - RHEL-09-611170
+    - CAT2
+    - CCI-001954
+    - CCI-001948
+    - SRG-OS-000375-GPOS-00160
+    - SRG-OS-000377-GPOS-00162
+    - SV-258123r1134923_rule
+    - V-258123
+    - NIST800-53R4_IA-2
+  block:
+    - name: "MEDIUM | RHEL-09-611170 | AUDIT | RHEL 9 must implement certificate status checking for multifactor authentication. | Check for sssd.conf"
+      ansible.builtin.stat:
+        path: /etc/sssd/sssd.conf
+      check_mode: false
+      register: discovered_sssd_conf_cert_verification
+
+    - name: "MEDIUM | RHEL-09-611170 | AUDIT | RHEL 9 must implement certificate status checking for multifactor authentication. | Discover sssd conf.d files"
+      ansible.builtin.find:
+        paths: /etc/sssd/conf.d
+        patterns: '*.conf'
+        file_type: file
+      changed_when: false
+      check_mode: false
+      register: discovered_sssd_cert_verification_files
+
+    - name: "MEDIUM | RHEL-09-611170 | PATCH | RHEL 9 must implement certificate status checking for multifactor authentication. | Comment out certificate_verification outside the canonical file"
+      when: item != '/etc/sssd/conf.d/certificate_verification.conf'
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        regexp: '^([ \t]*certificate_verification[ \t]*=.*)$'
+        replace: '#\1'
+      loop: "{{ (['/etc/sssd/sssd.conf'] if discovered_sssd_conf_cert_verification.stat.exists else []) + (discovered_sssd_cert_verification_files.files | map(attribute='path') | sort) }}"
+      notify: Restart_sssd
+
+    - name: "MEDIUM | RHEL-09-611170 | PATCH | RHEL 9 must implement certificate status checking for multifactor authentication. | Set certificate_verification in the canonical file"
+      community.general.ini_file:
+        path: /etc/sssd/conf.d/certificate_verification.conf
+        section: sssd
+        option: certificate_verification
+        value: 'ocsp_dgst=sha512'
+        owner: root
+        group: root
+        mode: 'u-x,go-rwx'
+        create: true
+      notify: Restart_sssd
+
+- name: "MEDIUM | RHEL-09-611175 | PATCH | RHEL 9 must have the pcsc-lite package installed."
+  when:
+    - rhel_09_611175
+    - rhel9stig_smartcard_reader
+  tags:
+    - RHEL-09-611175
+    - CAT2
+    - CCI-001948
+    - SRG-OS-000375-GPOS-00160
+    - SV-258124r1045250_rule
+    - V-258124
+    - NIST800-53R4_IA2
+  ansible.builtin.package:
+    name: pcsc-lite
+    state: present
+
+- name: "MEDIUM | RHEL-09-611180 | PATCH | The pcscd socket on RHEL 9 must be active."
+  when:
+    - rhel_09_611180
+    - rhel9stig_smartcard_reader
+  tags:
+    - RHEL-09-611180
+    - CAT2
+    - CCI-001948
+    - CCI-004046
+    - SRG-OS-000375-GPOS-00160
+    - SV-258125r1208775_rule
+    - V-258125
+    - NIST800-53R4_IA-2
+  ansible.builtin.systemd:
+    name: pcscd.socket
+    enabled: true
+    state: started
+
+- name: "MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key."
+  when: rhel_09_611190
+  tags:
+    - RHEL-09-611190
+    - CAT2
+    - CCI-000186
+    - SRG-OS-000067-GPOS-00035
+    - SV-258127r1155648_rule
+    - V-258127
+    - NIST800-53R4_IA-2
+  block:
+    - name: MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key. | Discover account .ssh directories
+      ansible.builtin.stat:
+        path: "{{ item }}/.ssh"
+      changed_when: false
+      check_mode: false
+      loop: "{{ prelim_interactive_users_home.stdout_lines | map('regex_replace', '/+$', '') | unique | list }}"
+      register: discovered_ssh_user_dirs
+
+    - name: MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key. | Discover private key files
+      when: discovered_ssh_user_dirs.results | selectattr('stat.isdir', 'defined') | selectattr('stat.isdir') | list | length > 0
+      ansible.builtin.find:
+        paths: "{{ discovered_ssh_user_dirs.results | selectattr('stat.isdir', 'defined') | selectattr('stat.isdir') | map(attribute='stat.path') | list }}"
+        hidden: true
+        file_type: file
+        contains: '^-----BEGIN .*PRIVATE KEY'
+      changed_when: false
+      check_mode: false
+      register: discovered_private_ssh_keys_auth
+
+    - name: MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key. | Check for an empty passphrase
+      ansible.builtin.command:
+        argv:
+          - ssh-keygen
+          - -y
+          - -P
+          - ''
+          - -f
+          - "{{ item }}"
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ discovered_private_ssh_keys_auth.files | default([]) | map(attribute='path') | sort }}"
+      register: discovered_ssh_private_passwd_check
+
+    - name: MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key.
+      when: discovered_ssh_private_passwd_check.results | default([]) | selectattr('rc', 'defined') | selectattr('rc', 'equalto', 0) | list | length > 0
+      block:
+        - name: MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key.
+          ansible.builtin.debug:
+            msg:
+              - "WARNING!! These private keys open with an empty passphrase (unencrypted):"
+              - "{{ discovered_ssh_private_passwd_check.results | selectattr('rc', 'defined') | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+
+        - name: MEDIUM | RHEL-09-611190 | AUDIT | RHEL 9, for PKI-based authentication, must enforce authorized access to the corresponding private key.
+          ansible.builtin.import_tasks:
+            file: warning_facts.yml
+          vars:
+            warn_control_id: "MEDIUM | RHEL-09-611190"
+
+- name: "MEDIUM | RHEL-09-611195 | PATCH | RHEL 9 must require authentication to access emergency mode."
+  when: rhel_09_611195
+  tags:
+    - RHEL-09-611195
+    - CAT2
+    - CCI-000213
+    - SRG-OS-000080-GPOS-00048
+    - SV-258128r1155626_rule
+    - V-258128
+    - NIST800-53R4_AC-3
+  block:
+    - name: MEDIUM | RHEL-09-611195 | PATCH | RHEL 9 must require authentication to access emergency mode. | create directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/emergency.service.d
+        owner: root
+        group: root
+        mode: 'u,go-w'
+        state: directory
+
+    - name: MEDIUM | RHEL-09-611195 | PATCH | RHEL 9 must require authentication to access emergency mode. | deploy authentication override drop-in
+      ansible.builtin.template:
+        src: etc/systemd/system/emergency.service.d/emergency.service.conf.j2
+        dest: /etc/systemd/system/emergency.service.d/emergency.service.conf
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'
+      notify: Systemd_daemon_reload
+
+- name: "MEDIUM | RHEL-09-611200 | PATCH | RHEL 9 must require authentication to access single-user mode."
+  when: rhel_09_611200
+  tags:
+    - RHEL-09-611200
+    - CAT2
+    - CCI-000213
+    - SRG-OS-000080-GPOS-00048
+    - SV-258129r1155628_rule
+    - V-258129
+    - NIST800-53R4_AC-3
+  block:
+    - name: MEDIUM | RHEL-09-611200 | PATCH | RHEL 9 must require authentication to access single-user mode. | create directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/rescue.service.d
+        owner: root
+        group: root
+        state: directory
+        mode: 'u,go-w'
+
+    - name: MEDIUM | RHEL-09-611200 | PATCH | RHEL 9 must require authentication to access single-user mode. | deploy authentication override drop-in
+      ansible.builtin.template:
+        src: etc/systemd/system/rescue.service.d/rescue.service.conf.j2
+        dest: /etc/systemd/system/rescue.service.d/rescue.service.conf
+        owner: root
+        group: root
+        mode: 'u-x,go-wx'
+      notify: Systemd_daemon_reload

@@ -394,20 +394,50 @@
     - V-257817
     - NIST800-53R4_SI-16
   block:
-    - name: "MEDIUM | RHEL-09-213110 | AUDIT | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution."
+    - name: "MEDIUM | RHEL-09-213110 | AUDIT | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution. | Check the CPU NX flag"
       ansible.builtin.shell: |
         set -o pipefail
-        dmesg | grep '[NX|DX]*protection'
+        grep ^flags /proc/cpuinfo | grep -Ev '([^[:alnum:]])(nx)([^[:alnum:]]|$)'
       args:
         executable: "{{ rhel9stig_shell_executable }}"
       changed_when: false
-      failed_when: discovered_nxdx.rc not in [ 0, 1 ]
-      register: discovered_nxdx
+      check_mode: false
+      failed_when: discovered_cpuinfo_nx.rc not in [ 0, 1 ]
+      register: discovered_cpuinfo_nx
 
-    - name: "MEDIUM | RHEL-09-213110 | PATCH | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution."
-      when: "'protection: active' not in discovered_nxdx.stdout"
-      ansible.builtin.command: grubby --update-kernel=ALL --remove-args=noexec
+    - name: "MEDIUM | RHEL-09-213110 | AUDIT | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution. | Check kernel arguments for noexec"
+      ansible.builtin.shell: |
+        set -o pipefail
+        grubby --info=ALL | grep args | grep -E '([^[:alnum:]])(noexec)([^[:alnum:]])'
+      args:
+        executable: "{{ rhel9stig_shell_executable }}"
+      changed_when: false
+      check_mode: false
+      failed_when: discovered_grubby_noexec.rc not in [ 0, 1 ]
+      register: discovered_grubby_noexec
+
+    - name: "MEDIUM | RHEL-09-213110 | PATCH | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution. | Remove noexec from kernel arguments"
+      when: discovered_grubby_noexec.stdout | length > 0
+      ansible.builtin.command:
+        argv:
+          - grubby
+          - --update-kernel=ALL
+          - --remove-args=noexec
       changed_when: true
+      notify: Change_requires_reboot
+
+    - name: "MEDIUM | RHEL-09-213110 | WARN | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution. | NX flag missing"
+      when: discovered_cpuinfo_nx.stdout | length > 0
+      vars:
+        warn_control_id: "MEDIUM | RHEL-09-213110"
+      block:
+        - name: "MEDIUM | RHEL-09-213110 | WARN | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution. | NX flag missing | Warning"
+          ansible.builtin.debug:
+            msg: "Warning!! The CPU does not report the NX flag. Enable NX (Execute Disable) in the BIOS or UEFI firmware settings."
+
+        - name: "MEDIUM | RHEL-09-213110 | WARN | RHEL 9 must implement nonexecutable data to protect its memory from unauthorized code execution. | NX flag missing | Warning count"
+          ansible.builtin.import_tasks:
+            file: warning_facts.yml
 
 - name: "MEDIUM | RHEL-09-213115 | PATCH | The kdump service on RHEL 9 must be disabled."
   when:
